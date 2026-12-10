@@ -1,0 +1,35 @@
+# dashboard-historico Specification
+
+## Purpose
+Pestaña para explorar precios y volúmenes históricos de una especie por mercado y período, y descargar los datos.
+
+## Requirements
+
+### Requirement: Filtros
+La pestaña SHALL permitir elegir una especie, uno o más mercados (por defecto los tres de mayor volumen para esa especie) y un rango de años (por defecto los últimos cinco).
+
+#### Scenario: Mercados por defecto
+- **WHEN** el usuario elige una especie
+- **THEN** quedan seleccionados los tres mercados con más volumen de esa especie
+
+### Requirement: Gráficos
+La pestaña SHALL mostrar el precio FOB mensual por mercado, el perfil de temporada (precio promedio ponderado por mes ordenado de julio a junio, con el número de temporadas) y el volumen mensual en toneladas apilado por mercado.
+
+#### Scenario: Meses sin envíos
+- **WHEN** hay meses sin envíos entre temporadas
+- **THEN** las líneas de precio se cortan en vez de unir los puntos
+
+#### Scenario: Cambio de filtros
+- **WHEN** el usuario cambia especie, mercados o años
+- **THEN** los tres gráficos actualizan sus datos sin recrearse y cada mercado conserva su color
+
+#### Scenario: Toneladas en el precio
+- **WHEN** el usuario pasa el mouse por un punto del precio mensual
+- **THEN** ve el precio y las toneladas exportadas ese mes
+
+### Requirement: Tabla descargable
+La pestaña SHALL mostrar una tabla con mes, mercado, FOB US$/kg, toneladas, FOB en miles de US$ y % a firme, del más reciente al más antiguo, descargable en CSV y Excel. La descarga SHALL incluir todas las filas filtradas, no solo la página visible, en un archivo con el nombre de la especie.
+
+#### Scenario: Exportar
+- **WHEN** el usuario pulsa «Descargar CSV» o «Descargar Excel» con una tabla de varias páginas
+- **THEN** descarga todas las filas filtradas, en un archivo cuyo nombre incluye la especie

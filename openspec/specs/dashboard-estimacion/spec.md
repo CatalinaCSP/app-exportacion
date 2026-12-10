@@ -1,0 +1,74 @@
+# dashboard-estimacion Specification
+
+## Purpose
+Pestaña principal del dashboard: permite elegir especie, mercado y mes, ajustar el volumen supuesto y ver el precio estimado, su rango y el pronóstico de la temporada.
+
+## Requirements
+
+### Requirement: Selección del escenario
+La pestaña SHALL ofrecer las especies ordenadas por volumen exportado, los mercados de esa especie con envíos en los últimos 36 meses ordenados por volumen, y los 15 meses siguientes al último dato, marcando los que están fuera de temporada y los que ya pasaron sin datos publicados, preseleccionando el primero en temporada e indicando hasta qué mes hay datos.
+
+#### Scenario: Cambio de especie
+- **WHEN** el usuario elige otra especie
+- **THEN** la lista de mercados se actualiza y se selecciona el de mayor volumen
+
+#### Scenario: Mes pasado sin datos publicados
+- **WHEN** hoy es diciembre de 2026 y el último dato es de octubre de 2026
+- **THEN** noviembre de 2026 aparece como "nov 2026 (ya pasó, sin datos publicados)" y la nota indica "Datos de Aduanas hasta oct 2026"
+
+### Requirement: Resultado del escenario
+La pestaña SHALL mostrar el precio FOB estimado (mediana), el rango P10–P90 y la variación frente al mismo mes del año anterior, o "sin dato" si ese mes no hubo envíos, junto con una tabla de los datos usados en la estimación.
+
+#### Scenario: Aviso fuera de temporada
+- **WHEN** el mes elegido está fuera de temporada
+- **THEN** se muestra un aviso de que la estimación es poco confiable
+
+### Requirement: Gráfico de serie y pronóstico
+La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pronóstico de temporada (mediana y banda P10–P90) y el mes seleccionado con su rango, cortando las líneas en los meses sin envíos.
+
+#### Scenario: Cambio de supuesto
+- **WHEN** el usuario cambia solo el mes (único supuesto que elige)
+- **THEN** se actualiza la marca del mes seleccionado sin redibujar la serie ni el pronóstico
+
+#### Scenario: Cambio de especie o mercado
+- **WHEN** el usuario elige otra especie o mercado
+- **THEN** el gráfico existente actualiza datos y color sin recrearse y sin recalcular el pronóstico
+
+#### Scenario: Volumen del mes
+- **WHEN** se grafica un mes observado o pronosticado
+- **THEN** el tamaño del punto es proporcional (en una misma escala) a la raíz del volumen del mes, y al pasar el mouse se ven las toneladas y el % a firme (o las toneladas supuestas en el pronóstico)
+
+### Requirement: Escenario coherente con el pronóstico
+El escenario de un mes futuro SHALL estimarse con la historia observada más los meses ya pronosticados antes de él, de modo que coincida con el pronóstico de temporada de ese mes.
+
+#### Scenario: Mes en temporada con volumen por defecto
+- **WHEN** el usuario elige enero 2027 para cereza a China
+- **THEN** la mediana y el rango de la estimación son iguales a los del pronóstico de enero 2027
+
+### Requirement: Origen del precio de referencia
+La tabla de datos de la estimación SHALL indicar el mes del último precio de referencia, si ese mes es pronosticado, y explicar que se ignoran los envíos marginales.
+
+#### Scenario: Referencia pronosticada
+- **WHEN** el mes elegido es posterior al primer mes pronosticado
+- **THEN** el último precio de referencia muestra el mes anterior con la marca "pronosticado"
+
+### Requirement: Confiabilidad de la estimación
+La pestaña SHALL mostrar el error típico de la especie-mercado en la validación realista y SHALL avisar cuando ese error supera en 30% al error general, o cuando el mes elegido está a más de un mes de hoy.
+
+#### Scenario: Mercado volátil
+- **WHEN** el usuario elige cereza a China
+- **THEN** ve el error típico en la tabla de datos y un aviso de que la estimación es menos confiable
+
+### Requirement: Volumen típico como dato
+La pestaña MUST NOT pedir el volumen al usuario. SHALL estimar con el volumen típico del mes y mostrarlo en la tabla de datos como «Volumen típico del mes (t, mediana de 3 años)». Tampoco se pide el dólar.
+
+#### Scenario: Sin campo de volumen
+- **WHEN** el usuario elige una especie, un mercado y un mes
+- **THEN** la estimación usa el volumen típico de ese mes y no hay ningún campo para editar el volumen
+
+### Requirement: Texto del rango según la validación
+La tarjeta del rango P10–P90 SHALL explicar su confiabilidad con datos de la validación realista. Si el error de la especie-mercado es alto, SHALL decir que el rango es más incierto; si no, SHALL decir cuántos de cada 10 precios reales cayeron en el rango.
+
+#### Scenario: Mercado estable
+- **WHEN** el error típico de la especie-mercado no supera en 30% al error general
+- **THEN** la tarjeta dice «En las pruebas, N de cada 10 precios reales cayeron en el rango»

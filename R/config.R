@@ -1,0 +1,107 @@
+# Configuración central del proyecto ------------------------------------------
+# Shiny carga automáticamente todos los archivos de R/ al iniciar la app.
+# Los scripts de scripts/ los cargan con source() (ver scripts/_cargar.R).
+
+`%m+%` <- lubridate::`%m+%`
+`%m-%` <- lubridate::`%m-%`
+
+RUTAS <- list(
+  raw_aduanas  = "data/raw/aduanas",
+  raw_odepa    = "data/raw/odepa",
+  raw_bcch     = "data/raw/bcch",
+  aduanas_mes  = "data/processed/aduanas_mensual",
+  tipo_cambio  = "data/processed/tipo_cambio_mensual.csv",
+  dataset      = "data/processed/dataset.rds",
+  modelo       = "models/modelo.rds",
+  pronosticos  = "models/pronosticos.rds"
+)
+
+# Especies -------------------------------------------------------------------
+# patron_sa: expresión regular sobre el código arancelario (8 dígitos, Sistema
+#            Armonizado chileno). 0806.20 son pasas, por eso uva usa 080610.
+ESPECIES <- data.frame(
+  especie    = c("Cereza", "Uva de mesa", "Arándano", "Manzana", "Pera",
+                 "Kiwi", "Ciruela", "Durazno y nectarín", "Palta",
+                 "Mandarina", "Limón"),
+  patron_sa  = c("^080929", "^080610", "^081040", "^080810", "^080830",
+                 "^081050", "^080940", "^080930", "^080440",
+                 "^0805(21|22|29)", "^080550"),
+  stringsAsFactors = FALSE
+)
+
+asignar_especie <- function(codigo_arancel) {
+  out <- rep(NA_character_, length(codigo_arancel))
+  for (i in seq_len(nrow(ESPECIES))) {
+    out[is.na(out) & grepl(ESPECIES$patron_sa[i], codigo_arancel)] <- ESPECIES$especie[i]
+  }
+  out
+}
+
+# Mercados -------------------------------------------------------------------
+# Agrupa el país de destino (glosa de Aduanas, en mayúsculas y sin tildes) en
+# mercados. Lo que no calce queda en "Otros". scripts/02 informa qué países
+# quedaron en "Otros" para que puedas ajustar esta lista.
+MERCADOS <- c(
+  "Estados Unidos" = "^U\\.?S\\.?A|ESTADOS UNIDOS|PUERTO RICO",
+  "China"          = "^CHINA|HONG KONG",
+  "Europa"         = paste0("PAISES BAJOS|HOLANDA|REINO UNIDO|ALEMANIA|ESPANA|ITALIA|",
+                            "FRANCIA|BELGICA|SUECIA|DINAMARCA|NORUEGA|FINLANDIA|",
+                            "POLONIA|PORTUGAL|IRLANDA|GRECIA|RUSIA|SUIZA|LITUANIA|",
+                            "LETONIA|ESTONIA|UCRANIA|AUSTRIA|REP\\.? CHECA|RUMANIA"),
+  "Asia (otros)"   = paste0("COREA|TAIWAN|JAPON|THAILANDIA|TAILANDIA|VIETNAM|INDIA|",
+                            "SINGAPUR|MALASIA|INDONESIA|FILIPINAS|BANGLADESH|CAMBODIA|",
+                            "SRI LANKA|PAKISTAN"),
+  "Latinoamérica"  = paste0("ARGENTINA|BRASIL|MEXICO|ECUADOR|PERU|COLOMBIA|BOLIVIA|",
+                            "PARAGUAY|URUGUAY|VENEZUELA|COSTA RICA|PANAMA|GUATEMALA|",
+                            "DOMINICANA|EL SALVADOR|HONDURAS|NICARAGUA|CUBA|MARTINICA|",
+                            "GUADELOUPE|GUADALUPE|TERR\\.? ?FRAN|TER\\.? ?HOLAN|ARUBA|CURAZAO|",
+                            "TRINIDAD|JAMAICA|HAITI|BAHAMAS|BARBADOS"),
+  "Canadá"         = "CANADA",
+  "Medio Oriente y África" = paste0("ARABIA|EMIR|ISRAEL|QATAR|KUWAIT|BAHREIN|OMAN|JORDANIA|",
+                                    "LIBANO|TURQUIA|IRAK|IRAN|EGIPTO|LIBIA|ARGELIA|MARRUECOS|",
+                                    "TUNEZ|SUDAN|SENEGAL|NIGERIA|ETIOPIA|SUDAFRICA|KENIA|GHANA|",
+                                    "COSTA DE MARFIL|ANGOLA|MAURICIO")
+)
+
+asignar_mercado <- function(pais) {
+  p <- toupper(iconv(pais, to = "ASCII//TRANSLIT"))
+  out <- rep("Otros", length(p))
+  asignado <- rep(FALSE, length(p))
+  for (m in names(MERCADOS)) {
+    hit <- !asignado & grepl(MERCADOS[[m]], p)
+    out[hit] <- m
+    asignado <- asignado | hit
+  }
+  out
+}
+
+# Mezcla con el precio del año anterior ----------------------------------------
+# Desde el segundo mes después de hoy, el modelo solo no rinde mejor que suponer el
+# precio del mismo mes del año anterior (validación realista). Promediar ambos fue lo
+# mejor entre los modelos probados en esos plazos (2–4 meses: 9,5% -> 9,3% de error;
+# 5–10 meses: 9,0% -> 8,9%). La mezcla desplaza mediana y rango por igual.
+#   desde_meses: meses después del último dato publicado (Aduanas va ~2 meses atrás,
+#                así que 4 = "2 meses adelante desde hoy")
+MEZCLA <- list(desde_meses = 4, peso_anio_anterior = 0.5)
+
+# Limpieza -------------------------------------------------------------------
+LIMPIEZA <- list(
+  fob_kg_min = 0.10,   # US$/kg: descarta registros con precio implausible
+  fob_kg_max = 40,
+  kilos_min_mes = 20000, # kg mínimos por especie-mercado-mes para usar el precio
+  # Fracción del mayor mes de los últimos 12 que debe alcanzar un mes para servir de
+  # "último precio" o "precio de hace 12 meses" en el modelo (ver meses_relevantes()).
+  # 0 = cualquier mes con envíos. Si se cambia, hay que re-entrenar el modelo.
+  frac_relevante = 0.01
+)
+
+# Marca ----------------------------------------------------------------------------
+# Quién ofrece el dashboard y a dónde llevan los botones de contacto. Con
+# contacto = NA los botones "Agenda una conversación" y el llamado final de la
+# portada no se muestran. Pegar aquí la URL de la página de contacto del sitio.
+MARCA <- list(
+  nombre    = "Inference",
+  producto  = "Precios de exportación de fruta",
+  contacto  = NA_character_,   # URL de la página de contacto, p. ej. "https://<sitio>/contacto"
+  sitio     = NA_character_    # sitio web de la empresa (pie de página)
+)

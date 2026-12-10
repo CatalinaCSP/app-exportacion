@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Proyecto: dashboard Shiny (R) que estima el precio FOB de exportación (US$/kg) de la
+  fruta fresca chilena por especie, mercado de destino y mes, con rango P10–P90.
+
+  Stack: R 4.x, shiny + bslib + plotly + DT; dplyr, lubridate; ranger (random forest
+  de regresión por cuantiles); httr/jsonlite para descargas. Sin base de datos: los
+  datos viven en archivos (data/raw, data/processed, models/modelo.rds).
+
+  Flujo: scripts/01 Aduanas -> 02 dólar -> 03 dataset -> 04 modelo
+  (scripts/actualizar_todo.R los corre en orden). La app (app.R) solo lee dataset.rds
+  y modelo.rds; nunca descarga ni entrena.
+
+  Convenciones:
+  - Código, comentarios, mensajes y UI en español.
+  - Configuración central (especies, mercados, rutas, umbrales) en R/config.R.
+  - Funciones en R/ (Shiny las carga sola); módulos Shiny en modules/mod_*.R.
+  - Las descargas deben tolerar fallas de red: reintentar y conservar lo guardado.
+  - Prueba de humo: Rscript tests/test_app.R (requiere dataset y modelo generados).
+
+rules:
+  proposal:
+    - Indicar si el cambio obliga a re-descargar datos o re-entrenar el modelo.
+  design:
+    - Si cambia el modelo, decir cómo se comparará contra las métricas actuales (MAPE ponderado y cobertura P10–P90).
+  tasks:
+    - Incluir una tarea final que corra Rscript tests/test_app.R.

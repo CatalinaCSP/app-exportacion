@@ -1,0 +1,8 @@
+# Copia este archivo como .Renviron (en la raíz del proyecto) y completa los valores.
+# .Renviron está en .gitignore: no subas tus credenciales al repositorio.
+
+# Banco Central de Chile - API BDE (registro gratuito):
+# https://si3.bcentral.cl/estadisticas/Principal1/web_services/index.htm
+# Si se dejan vacías, el dólar observado se obtiene de mindicador.cl
+BCCH_USER=
+BCCH_PASS=

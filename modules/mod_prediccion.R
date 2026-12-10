@@ -1,0 +1,311 @@
+# Módulo: precio de referencia de una especie-mercado-mes ----------------------------
+# El volumen del mes no se pide al usuario: se probó que cambiarlo casi no mueve el
+# precio estimado (el volumen mensual depende sobre todo del calendario de cosecha),
+# así que ofrecerlo como "simulador" prometía algo que el modelo no hace. Se usa el
+# volumen típico (mediana de ese mes en tres años) y se muestra como dato.
+
+mod_prediccion_ui <- function(id, hist, obj) {
+  ns <- NS(id)
+  especies <- hist |> dplyr::count(especie, wt = kilos, sort = TRUE) |> dplyr::pull(especie)
+  sidebarLayout(
+    sidebarPanel(
+      width = 3,
+      div(class = "seccion", "Consulta"),
+      selector_especie(ns("especie"), especies),
+      selectInput(ns("mercado"), "Mercado de destino", choices = NULL),
+      selectInput(ns("mes"), "Mes a estimar", choices = NULL),
+      div(class = "nota", paste0(
+        "Datos de Aduanas hasta ", fmt_mes(max(hist$mes)), ". Los meses siguientes, aunque ya ",
+        "hayan pasado, se estiman porque aún no se publican.")),
+    ),
+    mainPanel(
+      width = 9,
+      uiOutput(ns("aviso")),
+      uiOutput(ns("tarjetas")),
+      div(class = "panel-grafico",
+          tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
+          tags$p(class = "nota", "Línea continua: precio FOB observado. Línea punteada y banda:",
+                 "pronóstico de los próximos meses de temporada (mediana y rango P10–P90).",
+                 "Rombo: el mes seleccionado. El tamaño de cada punto indica el volumen del mes."),
+          highcharter::highchartOutput(ns("grafico"), height = "400px")),
+      div(class = "panel-grafico",
+          tags$h4("Datos que usa la estimación"),
+          tableOutput(ns("detalle")),
+          tags$p(class = "nota", paste0(
+            "El precio de referencia es el del último mes con un volumen relevante: se ignoran ",
+            "los envíos marginales (menos del ", LIMPIEZA$frac_relevante * 100,
+            "% del mayor mes del último año), que suelen tener precios atípicos.")))
+    )
+  )
+}
+
+mod_prediccion_server <- function(id, hist, obj, pronosticos) {
+  moduleServer(id, function(input, output, session) {
+    ultimo_mes <- max(hist$mes)
+    meses_futuros <- seq(ultimo_mes %m+% months(1), by = "month", length.out = 15)
+    # Último dólar observado: el modelo lo usa como variable; no se pide al usuario
+    tc_ultimo <- valores_defecto(hist, hist$especie[1], hist$mercado[1], ultimo_mes)$tc
+
+    # Tablas de consulta, armadas una vez por sesión para que cambiar la selección
+    # no recorra todo el histórico:
+    #   mercados_de[[especie]]  mercados con envíos en los últimos 36 meses, por volumen
+    #   historia_de(e, m)       filas de una especie-mercado
+    recientes <- hist[hist$mes > ultimo_mes %m-% months(36), ]
+    mercados_de <- lapply(split(recientes, recientes$especie), function(d)
+      names(sort(tapply(d$kilos, d$mercado, sum), decreasing = TRUE)))
+    por_combo <- split(hist, paste(hist$especie, hist$mercado, sep = "|"))
+    historia_de <- function(e, m) por_combo[[paste(e, m, sep = "|")]]
+    p12_tab <- precios_anio_anterior(hist)
+
+    # Mercado vigente. Al cambiar la especie se fija aquí mismo el nuevo mercado,
+    # sin esperar a que el navegador devuelva el selector actualizado: así el gráfico
+    # salta directo a la combinación nueva, sin un paso intermedio con el mercado anterior.
+    mercado_sel <- reactiveVal(NULL)
+
+    observeEvent(input$especie, {
+      m <- mercados_de[[input$especie]]
+      mercado_sel(m[1])
+      updateSelectInput(session, "mercado", choices = m, selected = m[1])
+    }, priority = 20)  # antes que los gráficos (prioridad 10), para que no dibujen el mercado anterior
+
+    observeEvent(input$mercado, {
+      if (nzchar(input$mercado)) mercado_sel(input$mercado)
+    }, ignoreInit = TRUE)
+
+    observeEvent(list(input$especie, mercado_sel()), {
+      req(mercado_sel())
+      meses <- meses_futuros
+      h <- historia_de(input$especie, mercado_sel())
+      req(!is.null(h))
+      en_temp <- vapply(seq_along(meses), function(i)
+        valores_defecto(h, input$especie, mercado_sel(), meses[i])$en_temporada, logical(1))
+      # Meses ya transcurridos pero sin datos publicados (Aduanas publica con ~1 mes
+      # de atraso) y meses fuera de temporada, marcados en la lista
+      pasado <- meses < lubridate::floor_date(Sys.Date(), "month")
+      marcas <- mapply(function(p, t) paste(c(if (p) "ya pasó, sin datos publicados",
+                                              if (!t) "fuera de temporada"), collapse = " · "),
+                       pasado, en_temp)
+      etiquetas <- paste0(fmt_mes(meses), ifelse(nzchar(marcas), paste0("  (", marcas, ")"), ""))
+      sel <- if (any(en_temp)) which(en_temp)[1] else 1
+      updateSelectInput(session, "mes", choices = setNames(as.character(meses), etiquetas),
+                        selected = as.character(meses[sel]))
+    })
+
+    defectos <- reactive({
+      req(mercado_sel(), input$mes)
+      valores_defecto(hist, input$especie, mercado_sel(), as.Date(input$mes))
+    })
+
+    # Parámetros de la consulta, con una espera corta. La espera va aquí y no sobre la
+    # predicción: debounce() evalúa de inmediato lo que envuelve y solo retrasa el
+    # aviso. Así, mientras se encadenan los cambios (especie -> mercado -> mes), no se
+    # predicen estados intermedios. Volumen: el típico de ese mes (ver encabezado).
+    parametros <- reactive({
+      dv <- defectos()
+      req(!is.na(dv$kilos), dv$kilos > 0)
+      list(especie = input$especie, mercado = mercado_sel(), mes = as.Date(input$mes), kilos = dv$kilos)
+    }) |> debounce(250)
+
+    # Historia que ve el escenario de un mes futuro: lo observado más los meses ya
+    # pronosticados antes de él, igual que en el pronóstico de temporada. Así, con el
+    # volumen por defecto, el escenario coincide con la línea punteada, y para enero
+    # no se salta desde el último dato real (meses atrás) sino desde diciembre estimado.
+    historia_con_pronostico <- function(e, m, mes_obj) {
+      h <- historia_de(e, m)
+      if (is.null(pronosticos)) return(h)
+      f <- pronosticos[pronosticos$especie == e & pronosticos$mercado == m & pronosticos$mes < mes_obj, ]
+      if (nrow(f) == 0) return(h)
+      # Mediana del modelo, sin mezcla: así la estimación encadena igual que el pronóstico
+      p50 <- if (!is.null(f$p50_modelo)) f$p50_modelo else f$p50
+      dplyr::bind_rows(h, data.frame(especie = e, mercado = m, mes = f$mes, fob_kg = p50,
+                                     kilos = f$kilos, tc = f$tc, pronostico = TRUE))
+    }
+
+    # Una predicción por escenario; los ya vistos salen de la caché de la app. La clave
+    # incluye la versión del modelo: al recargar datos nuevos no se reusan predicciones viejas.
+    escenario <- reactive({
+      p <- parametros()
+      h <- historia_con_pronostico(p$especie, p$mercado, p$mes)
+      esc <- armar_escenario(h, p$especie, p$mercado, p$mes, kilos = p$kilos, tc = tc_ultimo)
+      mezclar_anio_anterior(predecir_escenario(obj, esc), p12_tab, ultimo_mes)
+    }) |> bindCache(parametros(), ultimo_mes, format(obj$entrenado))
+
+    # Serie observada y pronóstico (precalculado al iniciar la app). No depende del
+    # escenario: cambiar un supuesto no toca esta parte del gráfico.
+    serie <- reactive({
+      req(mercado_sel())
+      h <- historia_de(input$especie, mercado_sel())
+      req(!is.null(h))
+      h <- h[h$mes >= ultimo_mes %m-% months(48), ]
+      h <- h[order(h$mes), ]
+      req(nrow(h) > 0)
+      f <- if (is.null(pronosticos)) NULL else
+        pronosticos[pronosticos$especie == input$especie & pronosticos$mercado == mercado_sel(), ]
+      if (is.null(f)) f <- data.frame(mes = as.Date(character(0)), p10 = numeric(0),
+                                      p50 = numeric(0), p90 = numeric(0))
+      list(h = completar_meses(h[, c("mes", "fob_kg", "kilos", "pct_firme")], hasta = ultimo_mes), f = f,
+           color = color_especie(input$especie))  # el gráfico toma el color de la fruta
+    })
+
+    # ¿Esta especie-mercado tuvo en las pruebas un error claramente mayor al general?
+    # Umbral relativo: 30% más que el error general del mes actual y siguiente.
+    error_alto <- function(e, m) {
+      err <- error_tipico(obj$validacion, e, m)
+      !is.na(err) && err >= 1.3 * obj$validacion$por_plazo$modelo[2]
+    }
+
+    output$aviso <- renderUI({
+      dv <- defectos()
+      if (!dv$en_temporada) {
+        return(div(class = "aviso",
+            "Atención: este mes no es parte de la temporada de", tags$b(input$especie),
+            "a", tags$b(mercado_sel()), "(en la historia hay a lo más envíos marginales).",
+            "La estimación es poco confiable y no tiene pronóstico."))
+      }
+      # Avisos de confiabilidad, según la validación realista (pestaña Modelo)
+      avisos <- list()
+      err <- error_tipico(obj$validacion, input$especie, mercado_sel())
+      if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(
+        "En las pruebas, el error típico para", tags$b(tolower(input$especie), "a", mercado_sel()),
+        paste0("fue de ±", fmt_num(err, 0), "%, más que el promedio de ±", fmt_num(obj$validacion$por_plazo$modelo[2], 0),
+               "%: este mercado ha tenido cambios bruscos y la estimación es menos confiable."))))
+      hoy <- lubridate::floor_date(Sys.Date(), "month")
+      if (nzchar(input$mes) && as.Date(input$mes) > hoy %m+% months(1)) avisos <- c(avisos, list(tags$span(
+        "A más de un mes de hoy, la estimación rinde parecido a suponer el precio del año anterior:",
+        "úsala como precio de referencia, no como pronóstico.")))
+      if (length(avisos)) div(class = "aviso aviso-info", lapply(avisos, function(a) div(a)))
+    })
+
+    output$tarjetas <- renderUI({
+      # Todo sale del escenario estimado (no de las entradas actuales), para que los
+      # textos siempre correspondan al precio que se muestra.
+      p <- escenario()
+      h <- historia_de(p$especie, p$mercado)
+      p12 <- h$fob_kg[h$mes == p$mes %m-% months(12)]
+      var12 <- if (length(p12)) (p$p50 / p12 - 1) * 100 else NA
+      tarjeta <- function(titulo, valor, detalle, clase = NULL, extra = NULL, icono = NULL) {
+        div(class = paste(c("tarjeta", clase), collapse = " "), icono, div(class = "tarjeta-titulo", titulo),
+            div(class = "tarjeta-valor", valor), extra, div(class = "tarjeta-detalle", detalle))
+      }
+      unidad <- function(x) tags$span(class = "unidad", x)
+      # Barra del rango: dónde cae la mediana entre P10 y P90 (muestra la asimetría)
+      pos <- if (p$p90 > p$p10) (p$p50 - p$p10) / (p$p90 - p$p10) * 100 else 50
+      barra <- div(class = "rango",
+                   div(class = "rango-barra", div(class = "rango-p50", style = sprintf("left: %.1f%%", pos))),
+                   div(class = "rango-etiquetas", tags$span("P10"), tags$span("mediana"), tags$span("P90")))
+      variacion <- if (is.na(var12)) "sin dato" else tags$span(
+        class = paste("delta", if (var12 >= 0) "sube" else "baja"),
+        tags$span(class = "flecha", `aria-hidden` = "true", if (var12 >= 0) "▲" else "▼"),
+        paste0(if (var12 >= 0) "+" else "−", fmt_num(abs(var12), 1), "%"))
+      div(class = "fila-tarjetas",
+          tarjeta("Precio FOB estimado", tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
+                  paste(p$especie, "·", p$mercado, "·", fmt_mes(p$mes)), clase = "tarjeta-principal",
+                  icono = icono_especie(p$especie, "icono-tarjeta")),
+          tarjeta("Rango probable (P10–P90)",
+                  tagList(unidad("US$"), paste(fmt_num(p$p10), "–", fmt_num(p$p90))),
+                  if (error_alto(p$especie, p$mercado)) {
+                    "Rango más incierto: este mercado ha tenido cambios bruscos"
+                  } else if (!is.null(obj$validacion)) {
+                    paste("En las pruebas,", round(obj$validacion$cobertura_calibrada / 10),
+                          "de cada 10 precios reales cayeron en el rango")
+                  } else "Rango probable del precio", extra = barra),
+          tarjeta("Frente al mismo mes del año anterior", variacion,
+                  if (length(p12)) paste("año anterior: US$", fmt_num(p12), "/kg") else "no hubo envíos ese mes"))
+    })
+
+    output$titulo_grafico <- renderUI({
+      tagList(icono_especie(input$especie),
+              paste("Precio FOB de", tolower(input$especie), "a", mercado_sel(), "(US$/kg)"))
+    })
+
+    # El gráfico se dibuja una sola vez, vacío, con cinco series de id fijo:
+    #   obs observado · banda P10–P90 · pron pronóstico (mediana) · mes escenario · rango su P10–P90.
+    # Los observadores de abajo le cambian datos y color vía highchartProxy.
+    output$grafico <- highcharter::renderHighchart({
+      fila <- function(texto) paste0('<span style="color:{point.color}">\u25CF</span> ', texto, "<br/>")
+      grafico_base(titulo_y = "US$/kg", x_fecha = TRUE) |>
+        highcharter::hc_add_series(id = "obs", name = "Observado", type = "line", data = list(), lineWidth = 2,
+                                   marker = list(enabled = TRUE, symbol = "circle"),
+                                   tooltip = list(pointFormat = fila("Observado: US$ {point.y:,.2f}/kg · {point.t}"))) |>
+        highcharter::hc_add_series(id = "banda", name = "Rango P10–P90", type = "arearange", data = list(),
+                                   lineWidth = 0, marker = list(enabled = FALSE), enableMouseTracking = FALSE) |>
+        highcharter::hc_add_series(id = "pron", name = "Pronóstico (mediana)", type = "line", data = list(),
+                                   lineWidth = 2, dashStyle = "ShortDot",
+                                   marker = list(enabled = TRUE, symbol = "circle", fillColor = "#ffffff", lineWidth = 2),
+                                   tooltip = list(pointFormat = fila("Pronóstico: US$ {point.y:,.2f}/kg · {point.t}"))) |>
+        highcharter::hc_add_series(id = "mes", name = "Mes seleccionado", type = "scatter", data = list(),
+                                   color = COLOR_TEXTO, zIndex = 5,
+                                   marker = list(symbol = "diamond", radius = 7, lineColor = "#ffffff", lineWidth = 2),
+                                   tooltip = list(pointFormat = fila("Mes seleccionado: US$ {point.y:,.2f}/kg · P10–P90: {point.rango}"))) |>
+        highcharter::hc_add_series(id = "rango", name = "Rango del mes", type = "errorbar", data = list(),
+                                   linkedTo = "mes", color = COLOR_TEXTO, stemWidth = 1.5, whiskerLength = 10,
+                                   zIndex = 4, enableMouseTracking = FALSE) |>
+        avisar_listo()
+    })
+
+    # Serie y pronóstico: corre al cambiar especie o mercado, y cuando el gráfico
+    # aparece en el navegador.
+    observe({
+      req(input$grafico_listo)
+      s <- serie()
+      f <- s$f
+      col <- s$color
+      hay_f <- nrow(f) > 0
+      fc <- if (hay_f) completar_meses(f) else f  # corta la banda y la mediana en meses sin pronóstico
+      # El tamaño de cada punto indica el volumen del mes (observado o supuesto en el
+      # pronóstico), en una misma escala: así un mes de 40 t no pesa a la vista
+      # lo mismo que uno de 300.000 t.
+      ref <- max(c(s$h$kilos, f$kilos), na.rm = TRUE)
+      radio <- function(k) lapply(ifelse(is.na(k), 0, 2 + 6 * sqrt(k / ref)), function(r) list(radius = r))
+      h <- s$h
+      texto_obs <- ifelse(is.na(h$fob_kg), NA, paste0(
+        fmt_num(h$kilos / 1000, 0), " t",
+        ifelse(is.na(h$pct_firme), "", paste0(" · ", fmt_num(h$pct_firme * 100, 0), "% a firme"))))
+      texto_f <- if (hay_f) ifelse(is.na(fc$p50), NA, paste0(
+        "P10–P90: ", fmt_num(fc$p10), "–", fmt_num(fc$p90),
+        " · ", fmt_num(fc$kilos / 1000, 0), " t supuestas")) else character(0)
+      actualizar_series("grafico", session, list(
+        list(id = "obs", color = col,
+             data = puntos(x = ms(h$mes), y = h$fob_kg, t = texto_obs, marker = radio(h$kilos))),
+        list(id = "banda", color = col, fillColor = color_alfa(col, 0.15), visible = hay_f, showInLegend = hay_f,
+             data = puntos(x = ms(fc$mes), low = fc$p10, high = fc$p90)),
+        list(id = "pron", color = col, visible = hay_f, showInLegend = hay_f,
+             marker = list(enabled = TRUE, symbol = "circle", fillColor = "#ffffff", lineColor = col, lineWidth = 2),
+             data = puntos(x = ms(fc$mes), y = fc$p50, t = texto_f, marker = radio(fc$kilos)))))
+    }, priority = 10)
+
+    # Marca del escenario (series mes y rango): corre al cambiar cualquier supuesto.
+    observe({
+      req(input$grafico_listo)
+      e <- tryCatch(escenario(), error = function(x) NULL)
+      if (is.null(e)) {
+        e <- list(mes = as.Date(character(0)), p50 = numeric(0), p10 = numeric(0), p90 = numeric(0))
+      }
+      actualizar_series("grafico", session, list(
+        list(id = "mes", data = puntos(x = ms(e$mes), y = e$p50,
+                                       rango = paste0(fmt_num(e$p10), "–", fmt_num(e$p90))[seq_along(e$mes)])),
+        list(id = "rango", data = puntos(x = ms(e$mes), low = e$p10, high = e$p90))))
+    }, priority = 10)
+
+    output$detalle <- renderTable({
+      e <- escenario()
+      # El precio de referencia sale del último mes "relevante": se saltan envíos
+      # marginales (menos de LIMPIEZA$frac_relevante del mayor mes del último año)
+      mes_ref <- e$mes %m-% months(e$meses_desde_ultimo)
+      filas <- c(
+        "Último precio de referencia (US$/kg)" = paste0(
+          fmt_num(e$precio_ultimo), " (", fmt_mes(mes_ref), if (mes_ref > ultimo_mes) ", pronosticado", ")"),
+        "Meses desde ese precio"           = e$meses_desde_ultimo,
+        "Precio del mismo mes, año anterior (US$/kg)" = fmt_num(e$precio_hace_12),
+        "Volumen típico del mes (t, mediana de 3 años)" = fmt_num(e$kilos / 1000, 0),
+        "Cómo se estima" = if (isTRUE(e$mezcla)) paste0(
+          "promedio del modelo (US$ ", fmt_num(e$p50_modelo), ") y el precio del año anterior") else "modelo",
+        "Error típico en las pruebas, esta fruta y mercado" = {
+          err <- error_tipico(obj$validacion, e$especie, e$mercado)
+          if (is.na(err)) "sin datos suficientes" else paste0("±", fmt_num(err, 0), "%")
+        }
+      )
+      data.frame(Variable = names(filas), Valor = unname(filas), check.names = FALSE)
+    }, striped = TRUE, width = "100%", align = "lr")
+  })
+}

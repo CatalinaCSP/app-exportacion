@@ -1,0 +1,12 @@
+.Renviron
+.Rhistory
+.RData
+.Rproj.user/
+rsconnect/
+
+# Datos crudos pesados (se regeneran con los scripts)
+data/raw/aduanas/*.rar
+data/raw/aduanas/*.zip
+data/raw/aduanas/*.txt
+
+logs/

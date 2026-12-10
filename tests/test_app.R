@@ -1,0 +1,180 @@
+# Prueba de humo de los módulos del dashboard (sin navegador).
+# Uso: Rscript tests/test_app.R  (desde la raíz, con dataset y modelo ya generados)
+library(shiny)
+source("scripts/_cargar.R")
+for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) source(f, encoding = "UTF-8")
+
+hist <- readRDS(RUTAS$dataset)
+obj  <- readRDS(RUTAS$modelo)
+html <- function(x) as.character(x$html)
+
+# Con datos de Aduanas, el % a firme siempre se puede calcular y está entre 0 y 1
+firme <- hist$pct_firme[grepl("Aduanas", hist$fuente)]
+stopifnot(!anyNA(firme), all(firme >= 0 & firme <= 1))
+
+pronosticos <- cargar_pronosticos(obj, hist, horizonte = 15)
+
+# Cada especie de los datos tiene color e ícono propios
+stopifnot(all(unique(hist$especie) %in% names(FRUTAS)), nchar(icono_html("Ciruela")) > 0)
+
+# Registra cada actualización por proxy (id del gráfico y series) además de enviarla
+llamadas <- list()
+.actualizar_series <- actualizar_series
+actualizar_series <- function(id, session, series, ...) {
+  llamadas[[length(llamadas) + 1]] <<- list(id = id, series = series)
+  .actualizar_series(id, session, series, ...)
+}
+ultima <- function(id, n) {
+  l <- Filter(function(x) x$id == id && length(x$series) == n, llamadas)
+  if (length(l)) l[[length(l)]]$series else NULL
+}
+# Los mensajes del proxy se envían como JSON: cada serie debe quedar como arreglo de
+# puntos (no como objeto), con null en los meses sin dato
+json <- function(x) shiny:::toJSON(x)
+
+# Los gráficos son de highcharter, con el formato de números chileno
+stopifnot(inherits(grafico_base(), "highchart"), grafico_base()$x$conf_opts$lang$decimalPoint == ",",
+          ms(as.Date("1970-01-02")) == 86400000)
+
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  for (esp in c("Cereza", "Uva de mesa", "Manzana")) {
+    session$setInputs(especie = esp)
+    mercado <- hist |> filter(especie == esp) |> count(mercado, wt = kilos, sort = TRUE) |> pull(mercado)
+    session$setInputs(mercado = mercado[1], mes = as.character(max(hist$mes) %m+% months(3)))
+    session$elapse(1000)
+    p <- escenario()
+    stopifnot(nrow(p) == 1, p$p10 <= p$p50, p$p50 <= p$p90)
+    # Sin selector de volumen: el simulador se quitó y se usa siempre el volumen típico
+    stopifnot(is.null(input$toneladas), isTRUE(all.equal(parametros()$kilos, defectos()$kilos)))
+    # Con el volumen por defecto, el escenario coincide con el pronóstico de ese mes
+    fm <- pronosticos[pronosticos$especie == esp & pronosticos$mercado == mercado[1] & pronosticos$mes == p$mes, ]
+    if (nrow(fm)) stopifnot(isTRUE(all.equal(p$p50, fm$p50)), isTRUE(all.equal(p$p10, fm$p10)))
+    invisible(output$tarjetas); invisible(output$grafico); invisible(output$detalle)
+    # Con el gráfico ya dibujado, los observadores lo actualizan por proxy
+    session$setInputs(grafico_listo = as.numeric(Sys.time()))
+    session$elapse(1000)
+    s <- serie()
+    stopifnot(nrow(s$h) > 0, all(s$f$especie == esp), all(s$f$mercado == mercado[1]))
+    tr <- ultima("grafico", 3)   # observado, banda, mediana
+    stopifnot(!is.null(tr), identical(vapply(tr, `[[`, "", "id"), c("obs", "banda", "pron")),
+              length(tr[[1]]$data) == nrow(s$h), tr[[1]]$color == color_especie(esp))  # color de la fruta
+    es <- ultima("grafico", 2)   # marca del escenario y su rango
+    stopifnot(!is.null(es), identical(vapply(es, `[[`, "", "id"), c("mes", "rango")),
+              es[[2]]$data[[1]]$low <= es[[1]]$data[[1]]$y, es[[1]]$data[[1]]$y <= es[[2]]$data[[1]]$high)
+    # La banda P10–P90 es una serie arearange: puntos {x, low, high}, enviados como arreglo
+    stopifnot(length(tr[[2]]$data) > 0, all(c("x", "low", "high") %in% names(tr[[2]]$data[[1]])),
+              startsWith(json(tr), '[{"id":"obs","color":'), grepl('"data":[{"x":', json(tr), fixed = TRUE))
+    cat(sprintf("%-12s %-15s %s: P50 US$ %.2f (P10 %.2f - P90 %.2f)\n",
+                esp, mercado[1], fmt_mes(p$mes), p$p50, p$p10, p$p90))
+  }
+})
+
+testServer(mod_historico_server, args = list(hist = hist), {
+  session$setInputs(especie = "Cereza", mercados = c("China", "Estados Unidos"), anios = c(2015, 2030))
+  invisible(output$precio); invisible(output$temporada); invisible(output$volumen); invisible(output$tabla)
+  session$setInputs(precio_listo = 1, temporada_listo = 1, volumen_listo = 1)
+  session$setInputs(anios = c(2020, 2030), mercados = "Europa")
+  stopifnot(all(filtrados()$mercado == "Europa"))
+  tr <- ultima("precio", length(COLORES_MERCADO))
+  stopifnot(identical(vapply(tr, `[[`, logical(1), "visible"), names(COLORES_MERCADO) == "Europa"))
+  # Meses sin envíos entre temporadas: y = null, para que la línea se corte
+  eu <- tr[[which(names(COLORES_MERCADO) == "Europa")]]
+  stopifnot(grepl('"y":null', json(eu$data)) || !anyNA(vapply(eu$data, function(p) as.numeric(p$y), 1)))
+  stopifnot(!is.null(ultima("temporada", 8)), !is.null(ultima("volumen", 8)))
+  session$setInputs(mercados = character(0))
+  stopifnot(nrow(filtrados()) == 0)
+  stopifnot(!any(vapply(ultima("precio", 8), `[[`, logical(1), "visible")))
+  cat("histórico ok (proxy en precio, temporada y volumen)\n")
+})
+
+testServer(mod_modelo_server, args = list(obj = obj), {
+  invisible(output$resumen); invisible(output$por_plazo); invisible(output$dispersion)
+  invisible(output$importancia); invisible(output$por_especie)
+  cat("modelo ok\n")
+})
+
+# El precio de referencia salta los envíos marginales: para cereza a China en nov 2026
+# no debe ser abril 2026 (94 t) sino el cierre de la temporada anterior
+mes_nov <- max(hist$mes) %m+% months(1)
+esc <- armar_escenario(hist, "Cereza", "China", mes_nov, kilos = 1e7, tc = 900)
+h_cc <- hist[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes < mes_nov, ]
+ref <- h_cc[h_cc$mes == mes_nov %m-% months(esc$meses_desde_ultimo), ]
+stopifnot(nrow(ref) == 1, ref$fob_kg == esc$precio_ultimo,
+          ref$kilos >= LIMPIEZA$frac_relevante * max(h_cc$kilos[h_cc$mes > ref$mes %m-% months(12)]))
+stopifnot(identical(obj$frac_relevante, LIMPIEZA$frac_relevante))  # modelo entrenado con el umbral vigente
+cat("precio de referencia ok:", fmt_mes(ref$mes), fmt_num(ref$fob_kg), "
+")
+
+# "En temporada" ignora envíos marginales: cereza a China en enero sí, en abril no
+stopifnot(valores_defecto(hist, "Cereza", "China", as.Date("2027-01-01"))$en_temporada,
+          !valores_defecto(hist, "Cereza", "China", as.Date("2027-04-01"))$en_temporada)
+
+f <- pronosticar_temporada(obj, hist, "Cereza", "China", horizonte = 15)
+print(f[, c("mes", "precio_ultimo", "precio_hace_12", "kilos", "p10", "p50", "p90")])
+# El pronóstico precalculado es igual al calculado solo para esa combinación
+g <- pronosticos[pronosticos$especie == "Cereza" & pronosticos$mercado == "China", ]
+stopifnot(identical(f$mes, g$mes), isTRUE(all.equal(f$p50, g$p50)), isTRUE(all.equal(f$p10, g$p10)),
+          isTRUE(all.equal(f$p90, g$p90)))
+cat("pronósticos precalculados ok:", nrow(pronosticos), "filas
+")
+
+# Validación realista guardada con el modelo, y rangos calibrados (nunca más angostos)
+stopifnot(!is.null(obj$validacion), !is.null(obj$calibracion), obj$validacion$n > 1000,
+          obj$validacion$cobertura_calibrada > 70)
+esc0 <- armar_escenario(hist, "Cereza", "China", max(hist$mes) %m+% months(2), kilos = 1e8, tc = 900)
+sin_cal <- predecir_escenario(modifyList(obj, list(calibracion = NULL)), esc0)
+con_cal <- predecir_escenario(obj, esc0)
+stopifnot(con_cal$p50 == sin_cal$p50, con_cal$p10 <= sin_cal$p10, con_cal$p90 >= sin_cal$p90)
+cat(sprintf("calibración ok: cereza China P10-P90 %.2f-%.2f -> %.2f-%.2f; error típico ±%.0f%%
+",
+            sin_cal$p10, sin_cal$p90, con_cal$p10, con_cal$p90, error_tipico(obj$validacion, "Cereza", "China")))
+
+# Portada: una tarjeta por especie, en su mercado principal, con mini-gráfico
+pan <- panorama_frutas(hist, pronosticos)
+stopifnot(setequal(pan$especie, unique(hist$especie)), !anyNA(pan$mercado))
+ok_p <- !is.na(pan$p50)
+stopifnot(all(pan$p10[ok_p] <= pan$p50[ok_p] & pan$p50[ok_p] <= pan$p90[ok_p]))
+r <- pan[1, ]
+sv <- as.character(sparkline_svg(hist[hist$especie == r$especie & hist$mercado == r$mercado, ],
+                                 pronosticos[pronosticos$especie == r$especie & pronosticos$mercado == r$mercado, ],
+                                 color_especie(r$especie), r$mes))
+stopifnot(grepl("^<svg", sv), grepl("polyline", sv))
+invisible(mod_inicio_ui("inicio", hist, obj, pronosticos))
+testServer(mod_inicio_server, {
+  session$setInputs(ir = "Cereza")   # navegar a Estimación no debe fallar
+})
+print(pan[, c("especie", "mercado", "mes", "p50", "anterior", "variacion")], row.names = FALSE, digits = 3)
+cat("inicio ok
+")
+
+# La UI completa se construye sin errores
+source("app.R", local = new.env())
+cat("app.R ok\n")
+
+# Mezcla con el precio del año anterior: desde MEZCLA$desde_meses después del último
+# dato, la mediana es el promedio del modelo y el precio observado del año anterior
+p12_tab <- precios_anio_anterior(hist)
+mz <- pronosticos[pronosticos$mezcla, ]
+stopifnot(nrow(mz) > 0, all(meses_entre(max(hist$mes), mz$mes) >= MEZCLA$desde_meses),
+          !any(pronosticos$mezcla[meses_entre(max(hist$mes), pronosticos$mes) < MEZCLA$desde_meses]))
+ref <- p12_tab$p12[match(paste(mz$especie, mz$mercado, mz$mes), paste(p12_tab$especie, p12_tab$mercado, p12_tab$mes))]
+stopifnot(isTRUE(all.equal(mz$p50, (mz$p50_modelo + ref) / 2)), all(mz$p10 <= mz$p50 & mz$p50 <= mz$p90))
+cat("mezcla ok:", nrow(mz), "de", nrow(pronosticos), "pronósticos mezclados con el año anterior
+")
+
+# app.R: estado compartido que se recarga solo si cambian los archivos, y aviso de
+# datos desactualizados
+app_env <- new.env()
+suppressMessages(sys.source("app.R", envir = app_env, keep.source = FALSE))
+e1 <- app_env$cargar_estado(); e2 <- app_env$cargar_estado()
+stopifnot(!is.null(e1), identical(e1, e2), nrow(e1$hist) == nrow(hist))
+stopifnot(inherits(app_env$ui(NULL), c("shiny.tag", "shiny.tag.list", "list")))
+stopifnot(is.null(app_env$aviso_desactualizado(hist)) ||
+            max(hist$mes) < floor_date(Sys.Date(), "month") %m-% months(4))
+viejo <- hist; viejo$mes <- viejo$mes %m-% months(12)
+stopifnot(grepl("Datos desactualizados", as.character(app_env$aviso_desactualizado(viejo))))
+app_env$estado_app$fechas <- "otra"          # simula archivos nuevos: debe recargar
+e3 <- app_env$cargar_estado()
+stopifnot(!identical(app_env$estado_app$fechas, "otra"), nrow(e3$hist) == nrow(hist))
+cat("app ok (recarga de datos y aviso de desactualizados)
+")

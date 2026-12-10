@@ -1,0 +1,180 @@
+# Dashboard: estimación del precio FOB de exportación de fruta fresca chilena
+# Ejecutar con shiny::runApp() desde la raíz del proyecto.
+# Shiny carga automáticamente R/*.R; los módulos se cargan abajo.
+
+library(shiny)
+library(lubridate)
+
+# local = environment(): los módulos deben ver las funciones de R/, que Shiny
+# carga en el entorno padre de app.R (no en el global)
+for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) {
+  source(f, encoding = "UTF-8", local = environment())
+}
+
+# Datos, modelo y pronósticos compartidos por todas las sesiones. Se vuelven a leer
+# solos cuando scripts/actualizar_todo.R deja archivos nuevos (cambia su fecha de
+# modificación): la app en línea toma el mes nuevo sin reiniciarla. Si la lectura
+# falla (p. ej. el archivo se está escribiendo justo ahora), se sigue con lo anterior.
+estado_app <- new.env()
+
+fechas_archivos <- function() {
+  paste(file.mtime(c(RUTAS$dataset, RUTAS$modelo, RUTAS$pronosticos)), collapse = "|")
+}
+
+cargar_estado <- function() {
+  if (!file.exists(RUTAS$dataset) || !file.exists(RUTAS$modelo)) return(estado_app$actual)
+  if (!is.null(estado_app$actual) && identical(estado_app$fechas, fechas_archivos())) {
+    return(estado_app$actual)
+  }
+  nuevo <- tryCatch({
+    hist <- readRDS(RUTAS$dataset)
+    obj  <- readRDS(RUTAS$modelo)
+    # Pronósticos de temporada de todas las especie-mercado: se leen de
+    # models/pronosticos.rds (o se calculan una vez si faltan) y los comparten
+    # todas las sesiones, así cambiar la selección no recalcula nada.
+    pronosticos <- cargar_pronosticos(obj, hist, horizonte = 15)
+    precalentar(hist, obj)
+    list(hist = hist, obj = obj, pronosticos = pronosticos)
+  }, error = function(e) {
+    message("No se pudieron cargar los datos: ", conditionMessage(e))
+    NULL
+  })
+  if (is.null(nuevo)) return(estado_app$actual)
+  if (!is.null(estado_app$actual)) message("Datos actualizados: hasta ", fmt_mes(max(nuevo$hist$mes)))
+  estado_app$actual <- nuevo
+  estado_app$fechas <- fechas_archivos()  # después de cargar: cargar_pronosticos puede reescribirlos
+  nuevo
+}
+
+tema <- bslib::bs_theme(
+  version = 5, primary = COLOR_ACENTO, success = "#006c10", danger = "#c62f30",
+  bg = "#ffffff", fg = COLOR_TEXTO, "body-bg" = COLOR_FONDO,
+  # Inter (la tipografía de la marca) si hay internet; si no, la del sistema
+  base_font = bslib::font_collection("Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"),
+  "border-radius" = "0.5rem", "border-radius-lg" = "0.875rem", "border-color" = "#e5e7f0",
+  "input-border-color" = "#d7dbe8", "headings-font-weight" = 700,
+  "navbar-padding-y" = "0.6rem")
+
+# Marca de la barra superior: logo + nombre de la empresa + producto
+marca <- tags$span(
+  class = "marca", logo_marca(32),
+  tags$span(class = "marca-texto", tags$span(class = "marca-nombre", MARCA$nombre),
+            tags$small(MARCA$producto)))
+
+# Precalentamiento: lo que es lento solo la primera vez en cada proceso de R se hace
+# al arrancar (o al recargar datos), para que no lo pague el primer usuario.
+#   - compilar el tema (Sass), ~2 s
+#   - primer gráfico highcharter (carga del paquete y del widget)
+#   - primera predicción del modelo, ~2 s (prepara el bosque)
+invisible(bslib::bs_theme_dependencies(tema))
+precalentar <- function(hist, obj) {
+  invisible(htmltools::renderTags(highcharter::hc_add_series(grafico_base(), data = c(1, 2))))
+  invisible(predecir_escenario(obj, armar_escenario(hist, hist$especie[1], hist$mercado[1],
+                                                    max(hist$mes) %m+% months(1), kilos = 1e6,
+                                                    tc = stats::median(hist$tc, na.rm = TRUE))))
+}
+
+# Hoja de estilos con la fecha de modificación en la URL: al cambiar el CSS, el
+# navegador descarga la versión nueva en vez de usar la que tenía guardada.
+hoja_estilos <- tags$link(rel = "stylesheet", href = paste0(
+  "css/estilos.css?v=", format(file.mtime("www/css/estilos.css"), "%Y%m%d%H%M%S")))
+
+pie <- function(hist, obj) {
+  tags$footer(class = "pie",
+    div(class = "pie-marca", logo_marca(20),
+        tags$span("Desarrollado por ", tags$b(MARCA$nombre)),
+        if (!is.na(MARCA$sitio)) tags$a(href = MARCA$sitio, target = "_blank", rel = "noopener", "· Visita nuestro sitio")),
+    div(paste0(
+      "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl), dólar observado del Banco Central de Chile. ",
+      "Datos hasta ", fmt_mes(max(hist$mes)), ". Modelo entrenado el ",
+      format(obj$entrenado, "%d-%m-%Y"), ".")))
+}
+
+pagina_sin_datos <- fluidPage(
+  theme = tema,
+  tags$head(hoja_estilos),
+  div(class = "panel-grafico", style = "max-width: 760px; margin: 40px auto;",
+      tags$h3("Faltan los datos o el modelo"),
+      tags$p("Ejecuta desde la raíz del proyecto (la primera vez tarda unos minutos):"),
+      tags$pre("Rscript scripts/00_instalar_paquetes.R\nRscript scripts/actualizar_todo.R"),
+      tags$p("y luego vuelve a iniciar la app."))
+)
+
+# Aviso si el último mes con datos es muy antiguo: Aduanas publica con ~2 meses de
+# atraso, así que más de 4 indica que la actualización mensual no está corriendo.
+aviso_desactualizado <- function(hist) {
+  ultimo <- max(hist$mes)
+  if (ultimo >= lubridate::floor_date(Sys.Date(), "month") %m-% months(4)) return(NULL)
+  div(class = "aviso aviso-desactualizado",
+      tags$b("Datos desactualizados: "),
+      paste0("el último mes publicado que usa el dashboard es ", fmt_mes(ultimo),
+             ". Las estimaciones se basan en información antigua."))
+}
+
+construir_ui <- function(e) {
+  hist <- e$hist; obj <- e$obj; pronosticos <- e$pronosticos
+  navbarPage(
+  id = "pagina",
+  title = marca,
+  windowTitle = paste(MARCA$nombre, "·", MARCA$producto),
+  theme = tema,
+  collapsible = TRUE,
+  header = tagList(
+    tags$head(
+      tags$link(rel = "preconnect", href = "https://fonts.googleapis.com"),
+      tags$link(rel = "stylesheet", href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"),
+      hoja_estilos),
+    aviso_desactualizado(hist)),
+  footer = pie(hist, obj),
+  tabPanel("Inicio", mod_inicio_ui("inicio", hist, obj, pronosticos)),
+  tabPanel("Estimación", mod_prediccion_ui("pred", hist, obj)),
+  tabPanel("Histórico", mod_historico_ui("hist", hist)),
+  tabPanel("Modelo", mod_modelo_ui("modelo")),
+  tabPanel("Acerca de",
+    div(class = "panel-grafico", style = "max-width: 900px;",
+      tags$h4("Qué estima este dashboard"),
+      tags$p("El precio FOB promedio (US$ por kilo neto) de cada especie de fruta fresca exportada desde",
+             "Chile, por mercado de destino y mes. El FOB se calcula como valor FOB total dividido por kilos",
+             "netos declarados en los Documentos Únicos de Salida (DUS) de Aduanas."),
+      tags$h4("Fuentes"),
+      tags$ul(
+        tags$li(tags$b("Aduanas (datos.gob.cl):"), "registros de exportación con FOB y kilos por código",
+                "arancelario y país. Es la base del modelo."),
+        tags$li(tags$b("ODEPA:"), "complemento opcional para meses aún no publicados por Aduanas",
+                "(ver data/raw/odepa/PLANTILLA_odepa.csv)."),
+        tags$li(tags$b("Banco Central de Chile:"), "dólar observado (API BDE; respaldo: mindicador.cl).")),
+      tags$h4("Cuidado al interpretar"),
+      tags$ul(
+        tags$li("Mucha fruta se exporta en consignación: el FOB declarado al embarcar es provisorio y puede",
+                "ajustarse después. La columna «% a firme» de la tabla histórica indica qué parte del volumen se",
+                "vendió con precio cerrado."),
+        tags$li("Es un precio de referencia, no un pronóstico garantizado: más allá del mes siguiente el",
+                "modelo solo rinde parecido a suponer el precio del año anterior, por eso desde ahí la",
+                "estimación promedia ambos. No anticipa quiebres bruscos de mercado.",
+                "La pestaña Modelo muestra cuánto se equivocó en pruebas con datos reales."),
+        tags$li("Es un promedio por especie: no distingue variedad, calibre ni calidad."),
+        tags$li("El rango P10–P90 refleja la variación histórica; no anticipa shocks nuevos",
+                "(aranceles, problemas sanitarios, fletes)."))
+    ))
+  )
+}
+
+# ui como función: se arma en cada visita con los datos vigentes
+ui <- function(req) {
+  e <- cargar_estado()
+  if (is.null(e)) pagina_sin_datos else construir_ui(e)
+}
+
+server <- function(input, output, session) {
+  e <- cargar_estado()
+  if (is.null(e)) return(invisible())
+  mod_inicio_server("inicio")
+  mod_prediccion_server("pred", e$hist, e$obj, e$pronosticos)
+  mod_historico_server("hist", e$hist)
+  mod_modelo_server("modelo", e$obj)
+}
+
+# Primera carga al arrancar (con precalentamiento), no en la primera visita
+invisible(cargar_estado())
+
+shinyApp(ui, server)

@@ -1,0 +1,165 @@
+# Módulo: precios y volúmenes históricos -------------------------------------------
+
+mod_historico_ui <- function(id, hist) {
+  ns <- NS(id)
+  especies <- hist |> dplyr::count(especie, wt = kilos, sort = TRUE) |> dplyr::pull(especie)
+  anios <- range(lubridate::year(hist$mes))
+  tagList(
+    div(class = "fila-filtros",
+        selector_especie(ns("especie"), especies, width = "240px"),
+        selectizeInput(ns("mercados"), "Mercados", choices = names(COLORES_MERCADO), multiple = TRUE,
+                       width = "420px", options = list(plugins = list("remove_button"))),
+        sliderInput(ns("anios"), "Años", min = anios[1], max = anios[2],
+                    value = c(max(anios[1], anios[2] - 5), anios[2]), sep = "", step = 1, width = "260px")),
+    fluidRow(
+      column(7, div(class = "panel-grafico",
+                    tags$h4("Precio FOB mensual (US$/kg)"),
+                    highcharter::highchartOutput(ns("precio"), height = "360px"))),
+      column(5, div(class = "panel-grafico",
+                    tags$h4("Perfil de temporada: precio promedio por mes (US$/kg)"),
+                    highcharter::highchartOutput(ns("temporada"), height = "360px")))
+    ),
+    div(class = "panel-grafico",
+        tags$h4("Volumen exportado (toneladas por mes)"),
+        highcharter::highchartOutput(ns("volumen"), height = "300px")),
+    div(class = "panel-grafico",
+        tags$h4("Datos mensuales"),
+        DT::DTOutput(ns("tabla")))
+  )
+}
+
+mod_historico_server <- function(id, hist) {
+  moduleServer(id, function(input, output, session) {
+    # Mercados de cada especie ordenados por volumen, armados una vez por sesión
+    mercados_de <- lapply(split(hist, hist$especie), function(d)
+      names(sort(tapply(d$kilos, d$mercado, sum), decreasing = TRUE)))
+
+    # Mercados vigentes. Al cambiar la especie se fijan aquí mismo, sin esperar a que el
+    # navegador devuelva el selector: los gráficos saltan directo a la selección nueva.
+    mercados_sel <- reactiveVal(NULL)
+
+    observeEvent(input$especie, {
+      m <- mercados_de[[input$especie]]
+      mercados_sel(utils::head(m, 3))
+      updateSelectizeInput(session, "mercados", choices = m, selected = utils::head(m, 3))
+    }, priority = 20)  # antes que los gráficos (prioridad 10)
+
+    observeEvent(input$mercados, mercados_sel(input$mercados), ignoreNULL = FALSE, ignoreInit = TRUE)
+
+    datos <- reactive({
+      req(mercados_sel())
+      hist |>
+        dplyr::filter(especie == input$especie, mercado %in% mercados_sel(),
+                      lubridate::year(mes) >= input$anios[1], lubridate::year(mes) <= input$anios[2])
+    })
+
+    # Los tres gráficos se dibujan una sola vez, con una serie fija por mercado (id
+    # "s1", "s2"... en el orden de COLORES_MERCADO, así cada mercado conserva su color).
+    # Al cambiar los filtros solo se actualizan datos y visibilidad vía highchartProxy.
+    mercados <- names(COLORES_MERCADO)
+    ids <- paste0("s", seq_along(mercados))
+    meses_temp <- c(7:12, 1:6)  # temporada julio-junio, como se ordena la fruta chilena
+    etiquetas <- c("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+    # Filas filtradas; sin mercados elegidos, ninguna (los gráficos quedan vacíos)
+    filtrados <- reactive(if (length(mercados_sel())) datos() else hist[0, ])
+
+    # Una serie vacía e invisible por mercado
+    series_vacias <- function(hc, tipo, formato, ...) {
+      for (i in seq_along(mercados)) {
+        hc <- highcharter::hc_add_series(hc, id = ids[i], name = mercados[i], type = tipo, data = list(),
+                                         color = COLORES_MERCADO[[i]], visible = FALSE, showInLegend = FALSE,
+                                         tooltip = list(pointFormat = formato), ...)
+      }
+      hc
+    }
+    # Actualización de todas las series: `datos_de(m)` da los puntos de un mercado
+    actualizar <- function(id, datos_de) {
+      actualizar_series(id, session, lapply(seq_along(mercados), function(i) {
+        d <- datos_de(mercados[i])
+        hay <- any(!is.na(vapply(d, function(p) as.numeric(p$y), numeric(1))))  # algún precio o volumen
+        list(id = ids[i], data = d, visible = hay, showInLegend = hay)
+      }))
+    }
+    fila_tooltip <- function(texto) paste0('<span style="color:{point.color}">\u25CF</span> {series.name}: ', texto, "<br/>")
+
+    output$precio <- highcharter::renderHighchart({
+      grafico_base(titulo_y = "US$/kg", x_fecha = TRUE) |>
+        series_vacias("line", fila_tooltip("US$ {point.y:,.2f}/kg · {point.t}"),
+                      lineWidth = 2, marker = list(enabled = FALSE)) |>
+        avisar_listo()
+    })
+
+    observe({
+      req(input$precio_listo)
+      d <- filtrados()
+      actualizar("precio", function(m) {
+        dm <- completar_meses(d[d$mercado == m, c("mes", "fob_kg", "kilos")])  # corta líneas entre temporadas
+        if (is.null(dm) || nrow(dm) == 0) return(list())
+        puntos(x = ms(dm$mes), y = dm$fob_kg,
+               t = ifelse(is.na(dm$kilos), NA, paste0(fmt_num(dm$kilos / 1000, 0), " t")))
+      })
+    }, priority = 10)
+
+    output$temporada <- highcharter::renderHighchart({
+      hc <- grafico_base(titulo_y = "US$/kg") |>
+        highcharter::hc_xAxis(categories = etiquetas[meses_temp])
+      for (i in seq_along(mercados)) {
+        hc <- highcharter::hc_add_series(hc, id = ids[i], name = mercados[i], type = "line", data = list(),
+                                         color = COLORES_MERCADO[[i]], visible = FALSE, showInLegend = FALSE,
+                                         lineWidth = 2, marker = list(enabled = TRUE, radius = 4, symbol = "circle"),
+                                         tooltip = list(pointFormat = fila_tooltip("US$ {point.y:,.2f}/kg ({point.n} temporadas)")))
+      }
+      avisar_listo(hc)
+    })
+
+    observe({
+      req(input$temporada_listo)
+      d <- filtrados() |>
+        dplyr::mutate(mes_num = lubridate::month(mes)) |>
+        dplyr::group_by(mercado, mes_num) |>
+        dplyr::summarise(fob_kg = sum(fob) / sum(kilos), anios = dplyr::n(), .groups = "drop")
+      d$orden <- match(d$mes_num, meses_temp)
+      actualizar("temporada", function(m) {
+        dm <- dplyr::left_join(data.frame(orden = 1:12), d[d$mercado == m, ], by = "orden")
+        puntos(x = dm$orden - 1, y = dm$fob_kg, n = dm$anios)
+      })
+    }, priority = 10)
+
+    output$volumen <- highcharter::renderHighchart({
+      grafico_base(titulo_y = "toneladas", x_fecha = TRUE) |>
+        highcharter::hc_plotOptions(column = list(stacking = "normal", borderColor = "#ffffff", borderWidth = 1,
+                                                  pointPadding = 0, groupPadding = 0.08)) |>
+        highcharter::hc_yAxis(stackLabels = list(enabled = FALSE)) |>
+        series_vacias("column", fila_tooltip("{point.y:,.0f} t")) |>
+        avisar_listo()
+    })
+
+    observe({
+      req(input$volumen_listo)
+      d <- filtrados()
+      actualizar("volumen", function(m) {
+        dm <- d[d$mercado == m, ]
+        puntos(x = ms(dm$mes), y = dm$kilos / 1000)
+      })
+    }, priority = 10)
+
+    output$tabla <- DT::renderDT({
+      d <- datos() |>
+        dplyr::arrange(dplyr::desc(mes), mercado) |>
+        dplyr::transmute(Mes = format(mes, "%Y-%m"), Mercado = mercado,
+                         `FOB US$/kg` = round(fob_kg, 2), Toneladas = round(kilos / 1000),
+                         `FOB miles US$` = round(fob / 1000),
+                         `% a firme` = round(pct_firme * 100))
+      archivo <- paste0("precio_fob_", gsub("[^a-z0-9]+", "_", tolower(iconv(input$especie, to = "ASCII//TRANSLIT"))))
+      DT::datatable(d, rownames = FALSE, extensions = "Buttons", class = "table table-hover",
+                    options = list(pageLength = 12, dom = "<'dt-arriba'Bf>rt<'dt-abajo'ip>",
+                                   buttons = list(list(extend = "csv", text = "Descargar CSV", filename = archivo),
+                                                  list(extend = "excel", text = "Descargar Excel", filename = archivo)),
+                                   language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"))) |>
+        # Formato chileno: punto de miles, coma decimal
+        DT::formatRound("FOB US$/kg", 2, mark = ".", dec.mark = ",") |>
+        DT::formatRound(c("Toneladas", "FOB miles US$", "% a firme"), 0, mark = ".", dec.mark = ",")
+    }, server = FALSE)  # la tabla completa va al navegador: así CSV/Excel exportan todas las filas, no solo la página visible
+  })
+}

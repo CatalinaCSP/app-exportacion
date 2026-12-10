@@ -1,0 +1,13 @@
+.Renviron
+.Rhistory
+.RData
+.Rproj.user
+.claude
+.agents
+rsconnect
+openspec
+reports
+tests
+logs
+data/raw/aduanas
+data/raw/bcch

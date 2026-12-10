@@ -1,0 +1,146 @@
+# App Exportación
+
+Dashboard en Shiny (R) que estima el **precio FOB de exportación (US$/kg)** de la fruta
+fresca chilena por especie, mercado de destino y mes, con un rango probable (P10–P90).
+
+## Puesta en marcha
+
+Desde la raíz del proyecto:
+
+```sh
+Rscript scripts/00_instalar_paquetes.R   # una vez
+Rscript scripts/actualizar_todo.R        # descarga datos, arma el dataset y entrena el modelo
+Rscript -e "shiny::runApp()"             # abre el dashboard
+```
+
+La primera descarga de Aduanas (2015 a hoy, unos 140 archivos mensuales) tarda alrededor
+de 30 minutos. Después, `actualizar_todo.R` baja solo los meses nuevos.
+
+Las versiones exactas de R (4.2.1) y de los paquetes están en `renv.lock`. Para
+reproducirlas en otro equipo: `Rscript -e "renv::restore(lockfile = 'renv.lock')"`.
+
+### Marca y contacto
+
+En [R/config.R](R/config.R), lista `MARCA`: nombre de la empresa, `contacto` (URL de la
+página de contacto) y `sitio`. Mientras `contacto` sea `NA`, los botones «Conversemos» y la
+sección final de la portada no se muestran.
+
+## Actualización mensual
+
+Aduanas publica cada mes con unos 2 meses de atraso. `scripts/actualizar_todo.R`:
+
+- descarga solo los meses nuevos y el dólar;
+- si no llegó nada nuevo, **no reentrena** (termina en segundos); con `--forzar` reentrena igual;
+- deja un registro en `logs/actualizacion_AAAAMM.log` y termina con error si algún paso falla.
+
+La app en ejecución detecta los archivos nuevos (`dataset.rds`, `modelo.rds`,
+`pronosticos.rds`) y los usa desde la siguiente visita, **sin reiniciarla**. Si el último mes
+con datos tiene más de 4 meses, el dashboard muestra un aviso de «Datos desactualizados».
+
+Para programarlo, conviene correrlo varias veces en el mes (si no hay datos nuevos no hace nada):
+
+```sh
+# Windows (Programador de tareas): días 5, 15 y 25 a las 07:00
+schtasks /Create /TN "Actualizar precios fruta" /SC MONTHLY /D 5,15,25 /ST 07:00 ^
+  /TR "cmd /c cd /d C:
+utapp-exportacion && Rscript scriptsctualizar_todo.R"
+
+# Linux (crontab -e)
+0 7 5,15,25 * * cd /ruta/app-exportacion && Rscript scripts/actualizar_todo.R
+```
+
+## Publicar
+
+El proyecto está preparado para dos caminos:
+
+**shinyapps.io / Posit Connect** (lo más simple). Una vez, configurar la cuenta con
+`rsconnect::setAccountInfo(...)`; luego `Rscript scripts/publicar_shinyapps.R` sube solo lo
+necesario (~20 MB). Ahí el disco no es persistente: cada mes se actualiza en este equipo y
+se vuelve a publicar.
+
+**Servidor propio con Docker** (VPS, Cloud Run, Azure…). `Dockerfile` usa R 4.2.1 y las
+versiones de `renv.lock`:
+
+```sh
+docker build -t precios-fruta .
+docker run -d -p 3838:3838 -v "$PWD/data:/app/data" -v "$PWD/models:/app/models" precios-fruta
+```
+
+Con los volúmenes montados, la actualización mensual (cron en el servidor, ver comentario en
+el `Dockerfile`) deja los archivos nuevos y la app los toma sola. El `Dockerfile` aún no se
+ha probado en un servidor real.
+
+### Credenciales (opcionales)
+
+Copia `.Renviron.example` como `.Renviron` y completa:
+
+| Variable | Para qué | Sin ella |
+|---|---|---|
+| `BCCH_USER`, `BCCH_PASS` | Dólar observado desde la API del Banco Central | Se usa mindicador.cl (misma serie) |
+
+## Fuentes de datos
+
+| Fuente | Qué aporta | Cómo se obtiene |
+|---|---|---|
+| **Aduanas** (datos.gob.cl) | FOB y kilos por código arancelario, país y mes. **Base del modelo.** | Automático: [R/fuente_aduanas.R](R/fuente_aduanas.R) |
+| **ODEPA** | Complemento para meses que Aduanas aún no publica | Manual: copiar cifras a `data/raw/odepa/` con el formato de `PLANTILLA_odepa.csv` |
+| **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
+
+Notas sobre el dólar: la descarga es incremental (solo pide desde el año del último dato
+guardado en `data/raw/bcch/`) y reintenta hasta 3 veces. Si la fuente no responde, se
+conservan los datos guardados y la actualización sigue. Para bajar toda la serie de nuevo:
+`descargar_tipo_cambio(completo = TRUE)`.
+
+Notas sobre Aduanas: cada mes es un `.rar` con un `.txt` sin encabezado, separado por `;`,
+con 84 campos y coma decimal. Las posiciones de las columnas usadas están en
+`ADUANAS_COLUMNAS` y se tomaron del archivo "Metadata Exportaciones" del portal. Los `.txt`
+(~90 MB cada uno) no se guardan: solo el agregado mensual en `data/processed/aduanas_mensual/`.
+
+## Modelo
+
+Random forest de regresión por cuantiles (`ranger`), que entrega mediana y rango P10–P90.
+Variables: especie, mercado, mes del año, último precio observado, meses desde ese precio,
+precio del mismo mes del año anterior, volumen típico del mes y dólar observado.
+
+La validación ([R/validacion.R](R/validacion.R)) simula el uso real: desde 18 momentos del
+pasado entrena solo con lo disponible a esa fecha, pronostica 12 meses sin conocer el volumen
+real y compara con lo que publicó Aduanas, frente a dos reglas simples (precio del año anterior
+y último precio). Más allá del mes siguiente el modelo solo no superaba al precio del año
+anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
+[R/config.R](R/config.R)); entre cuatro alternativas probadas fue la de menor error. Con esas
+pruebas se calibra el rango P10–P90 para que contenga ~80% de los
+precios reales. Los resultados se ven en la pestaña **Modelo**.
+
+## Estructura
+
+```
+app-exportacion/
+├── app.R                    # Dashboard (UI + server)
+├── R/                       # Funciones (Shiny las carga automáticamente)
+│   ├── config.R             #   especies, códigos arancelarios, mercados, rutas
+│   ├── fuente_*.R           #   lectura de cada fuente
+│   ├── dataset.R            #   panel mensual especie x mercado
+│   ├── modelo.R             #   entrenamiento y pronóstico
+│   ├── validacion.R         #   validación realista y calibración del rango
+│   ├── inicio.R             #   portada: logo, panorama por fruta, minigráficos
+│   ├── graficos.R           #   paleta y estilo de gráficos
+│   └── utils_http.R         #   descargas robustas
+├── modules/                 # Módulos Shiny: inicio, estimación, histórico, modelo
+├── scripts/                 # 00 instalar · 01 Aduanas · 02 dólar · 03 dataset · 04 modelo
+│                            #   actualizar_todo.R (mensual) · publicar_shinyapps.R
+├── data/raw/                # Datos crudos (aduanas, odepa, bcch)
+├── data/processed/          # Agregados, dataset.rds
+├── models/                  # modelo.rds, pronosticos.rds (pronósticos de temporada precalculados)
+├── www/css/                 # Estilos
+├── tests/test_app.R         # Prueba de humo de los módulos
+├── renv.lock                # Versiones exactas de R y paquetes
+└── Dockerfile               # Imagen para publicar en un servidor propio
+```
+
+## Ajustes frecuentes
+
+- **Agregar una especie:** nueva fila en `ESPECIES` ([R/config.R](R/config.R)) con su código arancelario.
+- **Reagrupar países:** editar `MERCADOS` en [R/config.R](R/config.R). `scripts/03_construir_dataset.R`
+  lista los países que quedaron en "Otros".
+- **Precio en consignación:** parte de la fruta se declara con un FOB provisorio. La columna
+  `pct_firme` del dataset indica qué fracción del volumen se vendió a firme.
