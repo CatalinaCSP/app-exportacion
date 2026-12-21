@@ -9,6 +9,11 @@ Dashboard Shiny de precios FOB de exportación de fruta chilena. Ver README.md p
 - Correr todo desde la raíz del proyecto.
 - App publicada: https://catalinacsp.shinyapps.io/precios-exportacion-fruta/ (cuenta
   `catalinacsp` ya configurada en `rsconnect` en este equipo).
+- Credenciales del Banco Central (dólar observado) en `.Renviron` en la raíz (`BCCH_USER`,
+  `BCCH_PASS`; plantilla en `.Renviron.example`). `.Renviron` está en `.gitignore`: nunca
+  mostrar, copiar ni subir su contenido. Para comprobar que se cargan, mirar solo
+  `nzchar(Sys.getenv("BCCH_USER"))`. El log debe decir "Tipo de cambio: API Banco Central";
+  si dice "Uso mindicador.cl como respaldo", mostrar el motivo que aparece entre paréntesis.
 
 ## "Actualiza todo" / "actualiza los datos y la app"
 
@@ -34,4 +39,8 @@ vez al mes. Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --fo
 Los cambios van en una rama nueva y se suben a GitHub; la usuaria hace el merge del PR en
 `main`. Los datos procesados y los modelos (`data/processed/`, `models/`) están en git:
 después de una actualización con datos nuevos aparecen modificados; preguntar antes de
-hacer commit de ellos.
+hacer commit de ellos. El dólar (`data/raw/bcch/`, `data/processed/tipo_cambio_mensual.csv`)
+cambia en cada actualización aunque no haya meses nuevos de Aduanas: preguntar también.
+
+Antes de cada commit y cada push, comprobar la rama con `git branch --show-current`: la usuaria
+puede cambiarla desde Positron entre un mensaje y otro. Nunca hacer commit ni push en `main`.
