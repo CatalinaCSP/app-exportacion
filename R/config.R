@@ -28,6 +28,11 @@ ESPECIES <- data.frame(
   patron_sa  = c("^080929", "^080610", "^081040", "^080810", "^080830",
                  "^081050", "^080940", "^080930", "^080440",
                  "^0805(20|21|22|29)", "^080550"),
+  # Código de la serie de exportaciones del Banco Central (R/fuente_bcch_exportaciones.R)
+  # con el valor final (con IVV). NA: no hay serie, el precio queda como se declaró.
+  serie_bcch = c("B17", "B11", "B14", "B12", "B13",
+                 "B15", "B16", NA, "B18",
+                 NA, NA),
   stringsAsFactors = FALSE
 )
 
@@ -100,6 +105,31 @@ LIMPIEZA <- list(
   # 0 = cualquier mes con envíos. Si se cambia, hay que re-entrenar el modelo.
   frac_relevante = 0.01
 )
+
+# Ajuste con el Banco Central -----------------------------------------------------------
+# El FOB de cada especie-mes se multiplica por factor = valor BCCh / FOB declarado en
+# los DUS (todos los países). Ver R/fuente_bcch_exportaciones.R y R/dataset.R.
+#   fob_min_musd        meses con menos FOB declarado (US$ millones) usan el factor de
+#                       la temporada (jul–jun), no el del mes: en envíos marginales el
+#                       cociente es ruido.
+#   factor_min/max      tope del factor; fuera de él se usa el tope y se avisa.
+#   meses_provisorio    los últimos N meses con factor se marcan "provisorio": aún
+#                       pueden llegar IVV y el Banco Central los revisa.
+#   anios_tipico        años previos para el factor típico de un mes (meses sin serie
+#                       del Banco Central todavía, y validación realista).
+#   tolerancia_revision cambio relativo de un mes (de al menos valor_min_musd) que
+#                       obliga a guardar la serie nueva y reentrenar.
+#   entrena_ajustado    especies cuyo modelo aprende del precio ajustado. En el resto
+#                       aprende del declarado, pero el rango y el error se calibran
+#                       siempre contra el valor final. Validación 2019–2026 (46 orígenes,
+#                       error contra el valor final): con el ajustado, kiwi 17,8% -> 14,1%,
+#                       pera 11,7% -> 8,7%, palta 17,0% -> 15,2%, manzana igual; en cereza
+#                       (22% -> 31%), uva (18% -> 21%), ciruela y arándano empeoraba: su
+#                       diferencia con el valor final cambia mucho de un año a otro.
+AJUSTE_BCCH <- list(fob_min_musd = 5, factor_min = 0.5, factor_max = 2,
+                    meses_provisorio = 6, anios_tipico = 3,
+                    tolerancia_revision = 0.01, valor_min_musd = 1,
+                    entrena_ajustado = c("Kiwi", "Manzana", "Pera", "Palta"))
 
 # Consignación ---------------------------------------------------------------------
 # Especies que se venden mayormente en consignación: el FOB que declaran los DUS es

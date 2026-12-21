@@ -26,12 +26,15 @@ marca principal. Colores de la interfaz en `R/graficos.R` y en las variables de
 
 Significa actualizar los datos del dashboard y la app publicada, en este orden:
 
-1. `Rscript scripts/actualizar_todo.R`: descarga los meses nuevos de Aduanas y el dólar.
-   Si no hay datos nuevos, termina en segundos sin reentrenar.
+1. `Rscript scripts/actualizar_todo.R`: descarga los meses nuevos de Aduanas, el dólar y las
+   exportaciones de fruta del Banco Central (valor final, para el ajuste del precio). Si no
+   hay datos nuevos ni revisiones del Banco Central, termina en segundos sin reentrenar.
 2. Leer el final de `logs/actualizacion_AAAAMM.log`:
-   - "Sin meses nuevos de Aduanas ni cambios en ODEPA": no hace falta publicar. Decirle a la
-     usuaria hasta qué mes hay datos.
-   - "Modelo actualizado. Datos hasta AAAA-MM": seguir con el paso 3.
+   - "Sin meses nuevos de Aduanas ni cambios en ODEPA ni revisiones del Banco Central": no
+     hace falta publicar. Decirle a la usuaria hasta qué mes hay datos.
+   - "Modelo actualizado. Datos hasta AAAA-MM": seguir con el paso 3. Si antes dice "Ajuste
+     Banco Central revisado", no hubo meses nuevos de Aduanas: el Banco Central corrigió el
+     valor final de meses pasados. Decírselo a la usuaria.
    - "ERROR": no publicar; mostrar el error.
 3. `Rscript tests/test_app.R`: debe terminar con "app ok". Si falla, no publicar.
 4. `Rscript scripts/publicar_shinyapps.R`, y comprobar que la URL responde (código 200).

@@ -24,6 +24,36 @@ stopifnot(pct_otros < 0.005)
 cat(sprintf("cobertura ok: %d meses, %d especies, %.2f%% del volumen en «Otros»\n",
             length(meses_todos), length(unique(hist$especie)), 100 * pct_otros))
 
+# Ajuste con el Banco Central: valor final = declarado x factor, factor dentro del
+# tope, especies sin serie sin ajuste, el modelo aprende del valor final solo en
+# AJUSTE_BCCH$entrena_ajustado, y en un mes grande el FOB declarado de todos los
+# países por el factor da exactamente el valor del Banco Central
+ea <- especie_entrena_ajustado(hist$especie)
+stopifnot(all(c("fob_kg_declarado", "fob_declarado", "fob_kg_final", "fob_final", "factor", "ajuste") %in% names(hist)),
+          isTRUE(all.equal(hist$fob_kg_final, hist$fob_kg_declarado * hist$factor)),
+          isTRUE(all.equal(hist$fob_kg[ea], hist$fob_kg_final[ea])),
+          isTRUE(all.equal(hist$fob_kg[!ea], hist$fob_kg_declarado[!ea])),
+          setequal(unique(hist$especie[ea]), c("Kiwi", "Manzana", "Pera", "Palta")),
+          all(hist$factor >= AJUSTE_BCCH$factor_min & hist$factor <= AJUSTE_BCCH$factor_max),
+          all(hist$factor[!especie_ajustada(hist$especie)] == 1),
+          all(hist$ajuste[!especie_ajustada(hist$especie)] == "Sin ajuste"),
+          all(hist$ajuste[especie_ajustada(hist$especie)] != "Sin ajuste"))
+bcch <- leer_exportaciones_bcch()
+if (!is.null(bcch)) {
+  adu <- leer_cache_aduanas()
+  dus <- sum(adu$fob[adu$especie == "Cereza" & adu$mes == as.Date("2025-01-01")])
+  fac <- unique(hist$factor[hist$especie == "Cereza" & hist$mes == as.Date("2025-01-01")])
+  val <- bcch$valor_musd[bcch$especie == "Cereza" & bcch$mes == as.Date("2025-01-01")] * 1e6
+  stopifnot(length(fac) == 1, isTRUE(all.equal(dus * fac, val)))
+  # Validación sin información futura: en el origen, los últimos meses usan el factor típico
+  o <- as.Date("2025-02-01")
+  sim <- simular_ajuste_en(hist[hist$mes <= o, ], o)
+  cz <- sim[sim$especie == "Cereza" & sim$mercado == "China" & sim$mes == o, ]
+  stopifnot(nrow(cz) == 1, cz$factor != hist$factor[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == o])
+  cat(sprintf("ajuste ok: cereza ene 2025 factor %.3f; en la validación desde feb 2025, feb 2025 usa %.3f (real %.3f)\n",
+              fac, cz$factor, hist$factor[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == o]))
+}
+
 # Con datos de Aduanas, el % a firme siempre se puede calcular y está entre 0 y 1
 firme <- hist$pct_firme[grepl("Aduanas", hist$fuente)]
 stopifnot(!anyNA(firme), all(firme >= 0 & firme <= 1))
@@ -100,6 +130,12 @@ testServer(mod_historico_server, args = list(hist = hist), {
   session$setInputs(mercados = character(0))
   stopifnot(nrow(filtrados()) == 0)
   stopifnot(!any(vapply(ultima("precio", length(COLORES_MERCADO)), `[[`, logical(1), "visible")))
+  # Precio declarado: los gráficos usan el FOB de los DUS
+  session$setInputs(mercados = "China", tipo_precio = "declarado")
+  stopifnot(nrow(filtrados()) > 0, isTRUE(all.equal(filtrados()$fob_kg, filtrados()$fob_kg_declarado)))
+  session$setInputs(tipo_precio = "ajustado")
+  stopifnot(isTRUE(all.equal(filtrados()$fob_kg, filtrados()$fob_kg_final)),
+            !isTRUE(all.equal(filtrados()$fob_kg, filtrados()$fob_kg_declarado)))
   cat("histórico ok (proxy en precio, temporada y volumen)\n")
 })
 
@@ -196,7 +232,9 @@ stopifnot(!identical(app_env$estado_app$fechas, "otra"), nrow(e3$hist) == nrow(h
 # consignación y no promete lo que no hace
 ui_html <- as.character(app_env$ui(NULL))
 for (frase in c("FOB declarado", "es una marca de demostración", "Referencia para conversar tu liquidación",
-                "El FOB no es el retorno al productor", "unos 2 meses de atraso", "FOB declarado provisorio")) {
+                "El FOB no es el retorno al productor", "unos 2 meses de atraso", "FOB declarado provisorio",
+                "FOB ajustado · valor final Banco Central", "Valor central declarado · rango según valor final",
+                "valor final:", "Límites del ajuste")) {
   if (!grepl(frase, ui_html, fixed = TRUE)) stop("Falta en la UI: «", frase, "»")
 }
 for (frase in c("lo que realmente ocurrió", "Tu liquidación frente al mercado", "Datos al día", "P10–P90")) {

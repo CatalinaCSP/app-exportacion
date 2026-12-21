@@ -93,6 +93,18 @@ Copia `.Renviron.example` como `.Renviron` y completa:
 | **Aduanas** (datos.gob.cl) | FOB y kilos por código arancelario, país y mes. **Base del modelo.** | Automático: [R/fuente_aduanas.R](R/fuente_aduanas.R) |
 | **ODEPA** | Complemento para meses que Aduanas aún no publica | Manual: copiar cifras a `data/raw/odepa/` con el formato de `PLANTILLA_odepa.csv` |
 | **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
+| **Banco Central** | Exportaciones de fruta por producto, Balanza de pagos (valor final, con IVV) | Automático: [R/fuente_bcch_exportaciones.R](R/fuente_bcch_exportaciones.R) |
+
+Notas sobre el valor final: en fruta, el FOB de los DUS es el que estima el exportador al
+embarcar (casi todo va en consignación); el valor final llega meses después con el Informe de
+Variación de Valor (IVV). El Banco Central lo incorpora en la Balanza de pagos. Para cereza,
+uva, arándano, manzana, pera, kiwi, ciruela y palta, `construir_dataset()` calcula cada mes
+el factor valor Banco Central / FOB declarado y guarda tres precios: `fob_kg_declarado`,
+`fob_kg_final` (declarado × factor) y `fob_kg`, el que usa el modelo (el final en kiwi,
+manzana, pera y palta; el declarado en el resto, ver `AJUSTE_BCCH` en
+[R/config.R](R/config.R)). El error y el rango se miden siempre contra el valor final. Si el
+Banco Central revisa meses pasados más de 1%, `actualizar_todo.R` reentrena aunque no haya
+meses nuevos de Aduanas.
 
 Notas sobre el dólar: la descarga es incremental (solo pide desde el año del último dato
 guardado en `data/raw/bcch/`) y reintenta hasta 3 veces. Si la fuente no responde, se
@@ -110,14 +122,16 @@ Random forest de regresión por cuantiles (`ranger`), que entrega mediana y rang
 Variables: especie, mercado, mes del año, último precio observado, meses desde ese precio,
 precio del mismo mes del año anterior, volumen típico del mes y dólar observado.
 
-La validación ([R/validacion.R](R/validacion.R)) simula el uso real: desde 18 momentos del
-pasado entrena solo con lo disponible a esa fecha, pronostica 12 meses sin conocer el volumen
-real y compara con lo que publicó Aduanas, frente a dos reglas simples (precio del año anterior
-y último precio). Más allá del mes siguiente el modelo solo no superaba al precio del año
+La validación ([R/validacion.R](R/validacion.R)) simula el uso real: desde unos 56 momentos
+del pasado (cada 2 meses desde julio de 2017) entrena solo con lo disponible a esa fecha,
+pronostica 12 meses sin conocer el volumen real y compara con el valor final (FOB ajustado con
+el Banco Central), frente a dos reglas simples (valor final del año anterior y último conocido).
+En cada fecha, los últimos 6 meses usan el factor de ajuste típico, porque el valor final aún
+no existía. Más allá del mes siguiente el modelo solo no superaba al precio del año
 anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
 [R/config.R](R/config.R)); entre cuatro alternativas probadas fue la de menor error. Con esas
 pruebas se calibra el rango P10–P90 para que contenga ~80% de los
-precios reales. Los resultados se ven en la pestaña **Modelo**.
+valores finales. Los resultados se ven en la pestaña **Modelo**.
 
 ## Estructura
 

@@ -25,11 +25,11 @@ El sistema SHALL agrupar los países de destino en los mercados configurados (Es
 - **THEN** se informan los países con más volumen que quedaron en "Otros"
 
 ### Requirement: Precio FOB promedio ponderado
-Para cada especie-mercado-mes, el sistema SHALL calcular FOB total, kilos totales, precio FOB/kg como FOB total dividido por kilos, y el porcentaje de kilos vendidos a firme.
+Para cada especie-mercado-mes, el sistema SHALL calcular FOB total, kilos totales, precio FOB/kg como FOB total dividido por kilos, y el porcentaje de kilos vendidos a firme. El precio SHALL guardarse declarado, final (ajustado con el Banco Central) y el que usa el modelo (ver `ajuste-bcch`).
 
 #### Scenario: Varios países en un mercado
 - **WHEN** Europa recibe 100 t a US$ 3/kg y 300 t a US$ 2/kg en un mes
-- **THEN** el precio del mercado ese mes es US$ 2,25/kg
+- **THEN** el precio declarado del mercado ese mes es US$ 2,25/kg
 
 #### Scenario: % a firme con varios países
 - **WHEN** un mercado-mes reúne varios países con datos de Aduanas

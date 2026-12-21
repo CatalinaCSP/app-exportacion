@@ -344,6 +344,7 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .fruta-ver { color: var(--acento); font-weight: 700; margin-left: auto; }
 /* FOB provisorio (especies mayormente en consignación) */
 .fruta-nota { font-size: 0.74rem; color: #8a5a12; background: #fdf3e2; border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
+.fruta-nota-ajustada { color: #1f5c32; background: #e6f2e3; }
 
 /* Servicios */
 .grilla-servicios { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
@@ -381,3 +382,6 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .subtitulo-panel { margin-top: 18px !important; }
 .lista-hallazgos { margin: 10px 0 0; }
 .lista-hallazgos li { margin-bottom: 8px; line-height: 1.5; }
+
+/* Nota bajo los filtros del Histórico (precio ajustado o declarado) */
+.nota-filtros { margin: -6px 4px 14px; }

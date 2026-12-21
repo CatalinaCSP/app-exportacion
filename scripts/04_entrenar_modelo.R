@@ -7,7 +7,7 @@
 #     sirve para comparar variantes del modelo entre sí);
 #   - la realista de R/validacion.R: simula el uso del dashboard desde varios orígenes
 #     del pasado. Sus errores calibran los rangos P10–P90 y son las cifras que se
-#     muestran en el dashboard. Tarda unos minutos.
+#     muestran en el dashboard. Tarda unos 10 minutos (orígenes desde julio de 2017).
 
 source("scripts/_cargar.R")
 

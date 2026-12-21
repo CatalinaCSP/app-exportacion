@@ -32,21 +32,56 @@ entrenar_simple <- function(dk, vars = VARIABLES_BASE, num_trees = 300, frac = L
        niveles = niveles, imputacion = imputacion)
 }
 
-validar_realista <- function(d, desde = as.Date("2023-10-01"), paso = 2, horizonte = 12, num_trees = 300) {
+# Lo que se sabía del ajuste del Banco Central en el origen `o`: el valor final de los
+# últimos AJUSTE_BCCH$meses_provisorio meses aún no estaba (faltaban IVV). En esos meses
+# el precio se reemplaza por el declarado multiplicado por el factor típico de ese mes
+# del año, calculado solo con factores ya definitivos en `o`. Sin esto, la validación
+# usaría información que en ese momento no existía.
+simular_ajuste_en <- function(dk, o, par = AJUSTE_BCCH) {
+  if (!"factor" %in% names(dk)) return(dk)
+  hasta_final <- o %m-% months(par$meses_provisorio)
+  fac <- dplyr::distinct(dk, especie, mes, factor, ajuste)
+  fac <- fac[fac$ajuste != "Sin ajuste" & fac$mes <= hasta_final, ]
+  i <- which(dk$ajuste != "Sin ajuste" & dk$mes > hasta_final)
+  if (length(i) == 0) return(dk)
+  clave <- paste(dk$especie[i], dk$mes[i])
+  u <- unique(data.frame(especie = dk$especie[i], mes = dk$mes[i], clave = clave))
+  u$f <- vapply(seq_len(nrow(u)), function(k) {
+    ref <- fac$factor[fac$especie == u$especie[k] & lubridate::month(fac$mes) == lubridate::month(u$mes[k]) &
+                        fac$mes >= u$mes[k] %m-% months(12 * par$anios_tipico)]
+    if (length(ref)) stats::median(ref) else 1
+  }, numeric(1))
+  f <- u$f[match(clave, u$clave)]
+  dk$factor[i] <- f
+  dk$fob_final[i] <- dk$fob_declarado[i] * f
+  dk$fob_kg_final[i] <- dk$fob_kg_declarado[i] * f
+  aj <- i[especie_entrena_ajustado(dk$especie[i])]
+  dk$fob[aj] <- dk$fob_final[aj]
+  dk$fob_kg[aj] <- dk$fob_kg_final[aj]
+  dk
+}
+
+# La verdad contra la que se compara (y se calibra el rango) es el valor final
+# (fob_kg_final), aunque el modelo de algunas especies aprenda del precio declarado.
+# Las dos reglas simples usan también el valor final conocido en cada origen.
+# Desde jul 2017 (unos 56 orígenes, ~9 min): con menos temporadas el rango quedaba
+# calibrado por un solo episodio (la caída de la cereza en 2024–26).
+validar_realista <- function(d, desde = as.Date("2017-07-01"), paso = 2, horizonte = 12, num_trees = 300) {
+  if (!"fob_kg_final" %in% names(d)) d$fob_kg_final <- d$fob_kg
   origenes <- seq(desde, max(d$mes) %m-% months(1), by = paste(paso, "months"))
   res <- lapply(as.list(origenes), function(o) {
-    dk <- d[d$mes <= o, ]
+    dk <- simular_ajuste_en(d[d$mes <= o, ], o)
     f <- pronosticar_varios(entrenar_simple(dk, num_trees = num_trees), dk, horizonte = horizonte)
     if (is.null(f)) return(NULL)
     dk <- dk[order(dk$especie, dk$mercado, dk$mes), ]
     dk$rel <- as.logical(stats::ave(seq_len(nrow(dk)), dk$especie, dk$mercado,
                                     FUN = function(i) meses_relevantes(dk$mes[i], dk$kilos[i])))
     ult <- dk[dk$rel, ] |> dplyr::group_by(especie, mercado) |> dplyr::slice_max(mes, n = 1) |>
-      dplyr::ungroup() |> dplyr::transmute(especie, mercado, ingenuo_ultimo = fob_kg)
-    hace12 <- dk[dk$rel, ] |> dplyr::transmute(especie, mercado, mes = mes %m+% months(12), ingenuo_12 = fob_kg)
+      dplyr::ungroup() |> dplyr::transmute(especie, mercado, ingenuo_ultimo = fob_kg_final)
+    hace12 <- dk[dk$rel, ] |> dplyr::transmute(especie, mercado, mes = mes %m+% months(12), ingenuo_12 = fob_kg_final)
     message("  validación desde ", format(o, "%Y-%m"), ": ", nrow(f), " pronósticos")
     f |> dplyr::select(especie, mercado, mes, kilos_supuestos = kilos, p10, p50, p90) |>
-      dplyr::inner_join(d |> dplyr::select(especie, mercado, mes, fob_kg, kilos),
+      dplyr::inner_join(d |> dplyr::select(especie, mercado, mes, fob_kg = fob_kg_final, kilos),
                         by = c("especie", "mercado", "mes")) |>
       dplyr::left_join(ult, by = c("especie", "mercado")) |>
       dplyr::left_join(hace12, by = c("especie", "mercado", "mes")) |>
@@ -55,36 +90,41 @@ validar_realista <- function(d, desde = as.Date("2023-10-01"), paso = 2, horizon
   dplyr::bind_rows(res)
 }
 
-# Cuánto habría que ensanchar el rango para que el precio real quedara dentro
-# (1 = justo en el borde del rango original)
-ensanche_necesario <- function(real, p10, p50, p90) {
-  ifelse(real >= p50, (real - p50) / pmax(p90 - p50, 1e-6 * p50),
-                      (p50 - real) / pmax(p50 - p10, 1e-6 * p50))
+# Calibración del rango, por lado. El rango del bosque suele ser asimétrico y, a veces,
+# casi nulo hacia un lado; con un solo factor para ambos lados, ese lado angosto obligaba
+# a un factor enorme que deformaba el rango completo (cereza a China: 0,00–7,52). Por eso:
+#   - cada lado parte de un ancho mínimo de `piso` x mediana;
+#   - el lado bajo se ensancha lo justo para que ~10% de los valores reales quede
+#     debajo, y el alto para que ~10% quede encima (objetivo 80% en total).
+# Nunca se angosta el rango (factores >= 1).
+semiancho <- function(p10, p50, p90, piso = 0.05) {
+  list(bajo = pmax(p50 - p10, piso * p50), alto = pmax(p90 - p50, piso * p50))
 }
 
-# Factores de ensanche: por especie-mercado si hay al menos n_min pronósticos, si no
-# por especie, si no global. Nunca se angosta el rango (factor >= 1).
-factores_rango <- function(bt, objetivo = 0.8, n_min = 40) {
-  bt$r <- ensanche_necesario(bt$fob_kg, bt$p10, bt$p50, bt$p90)
-  f <- function(r) max(1, unname(stats::quantile(r, objetivo)))
-  list(
-    objetivo = objetivo,
-    global  = f(bt$r),
-    especie = bt |> dplyr::group_by(especie) |> dplyr::filter(dplyr::n() >= n_min) |>
-      dplyr::summarise(s = f(r), .groups = "drop"),
-    combo   = bt |> dplyr::group_by(especie, mercado) |> dplyr::filter(dplyr::n() >= n_min) |>
-      dplyr::summarise(s = f(r), .groups = "drop")
-  )
+factores_rango <- function(bt, objetivo = 0.8, n_min = 40, piso = 0.05) {
+  sa <- semiancho(bt$p10, bt$p50, bt$p90, piso)
+  bt$r_bajo <- ifelse(bt$fob_kg < bt$p50, (bt$p50 - bt$fob_kg) / sa$bajo, 0)
+  bt$r_alto <- ifelse(bt$fob_kg > bt$p50, (bt$fob_kg - bt$p50) / sa$alto, 0)
+  q <- 1 - (1 - objetivo) / 2
+  f <- function(r) max(1, unname(stats::quantile(r, q)))
+  por <- function(g) bt |> dplyr::group_by(dplyr::across(dplyr::all_of(g))) |> dplyr::filter(dplyr::n() >= n_min) |>
+    dplyr::summarise(s_bajo = f(r_bajo), s_alto = f(r_alto), .groups = "drop")
+  list(objetivo = objetivo, piso = piso,
+       global = c(s_bajo = f(bt$r_bajo), s_alto = f(bt$r_alto)),
+       especie = por("especie"), combo = por(c("especie", "mercado")))
 }
 
 aplicar_factores <- function(pred, fa) {
   if (is.null(fa) || nrow(pred) == 0) return(pred)
-  s <- fa$combo$s[match(paste(pred$especie, pred$mercado), paste(fa$combo$especie, fa$combo$mercado))]
-  s_e <- fa$especie$s[match(pred$especie, fa$especie$especie)]
-  s <- ifelse(is.na(s), ifelse(is.na(s_e), fa$global, s_e), s)
-  pred$p10 <- pred$p50 - s * (pred$p50 - pred$p10)
-  pred$p90 <- pred$p50 + s * (pred$p90 - pred$p50)
-  pred$p10 <- pmax(pred$p10, 0)
+  if (is.null(fa$piso)) fa$piso <- 0.05
+  lado <- function(col) {
+    s <- fa$combo[[col]][match(paste(pred$especie, pred$mercado), paste(fa$combo$especie, fa$combo$mercado))]
+    s_e <- fa$especie[[col]][match(pred$especie, fa$especie$especie)]
+    ifelse(is.na(s), ifelse(is.na(s_e), fa$global[[col]], s_e), s)
+  }
+  sa <- semiancho(pred$p10, pred$p50, pred$p90, fa$piso)
+  pred$p10 <- pmax(pred$p50 - lado("s_bajo") * sa$bajo, 0)
+  pred$p90 <- pred$p50 + lado("s_alto") * sa$alto
   pred
 }
 
