@@ -106,6 +106,18 @@ LIMPIEZA <- list(
   frac_relevante = 0.01
 )
 
+# Qué estimaciones se muestran ------------------------------------------------------
+#   frac_peak  un mes cuyo volumen típico no llega a esta fracción del mes de más
+#              volumen de la especie-mercado se muestra como «envíos marginales, sin
+#              estimación» (el modelo lo sigue pronosticando para encadenar los meses).
+#   ratio_max  si P90/P10 supera este valor (o P10 < p10_min x P50), el rango se muestra
+#              como «muy incierto» en vez de los números. Con 4, en dic-2026 quedaban
+#              así 15 de 530 meses, casi todos de mercados chicos; con 3, también el
+#              mes peak de la cereza a China.
+#   frac_destacado  la portada muestra el mes de más volumen de la primera temporada
+#              (meses seguidos no marginales) que llega a esta fracción del mes peak.
+VISIBLE <- list(frac_peak = 0.05, ratio_max = 4, p10_min = 0.3, frac_destacado = 0.5)
+
 # Ajuste con el Banco Central -----------------------------------------------------------
 # El FOB de cada especie-mes se multiplica por factor = valor BCCh / FOB declarado en
 # los DUS (todos los países). Ver R/fuente_bcch_exportaciones.R y R/dataset.R.

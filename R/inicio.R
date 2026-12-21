@@ -26,8 +26,9 @@ logo_inference <- function(tam = 20) {
 }
 
 # Para cada especie, su mercado principal (el de más volumen en los últimos 36 meses,
-# el mismo que la pestaña Estimación elige por defecto) y el primer mes pronosticado
-# en temporada, comparado con el precio de ese mismo mes del año anterior.
+# el mismo que la pestaña Estimación elige por defecto) y el mes de más volumen de la
+# temporada en curso o la siguiente (mes_destacado()), comparado con el precio de ese
+# mismo mes del año anterior. `incierto`: el rango se muestra como «muy incierto».
 panorama_frutas <- function(hist, pronosticos) {
   ultimo <- max(hist$mes)
   recientes <- hist[hist$mes > ultimo %m-% months(36), ]
@@ -37,15 +38,16 @@ panorama_frutas <- function(hist, pronosticos) {
   filas <- lapply(seq_len(nrow(principal)), function(i) {
     e <- principal$especie[i]; m <- principal$mercado[i]
     f <- pronosticos[pronosticos$especie == e & pronosticos$mercado == m, ]
-    f <- f[order(f$mes), ]
     h <- hist[hist$especie == e & hist$mercado == m, ]
     vol_anual <- sum(h$kilos[h$mes > ultimo %m-% months(12)])
-    if (!nrow(f)) {
+    mes <- if (nrow(f)) mes_destacado(f) else as.Date(NA)
+    if (is.na(mes)) {
       return(data.frame(especie = e, mercado = m, mes = as.Date(NA), p10 = NA_real_, p50 = NA_real_,
-                        p90 = NA_real_, anterior = NA_real_, toneladas_12m = vol_anual / 1000))
+                        p90 = NA_real_, incierto = FALSE, anterior = NA_real_, toneladas_12m = vol_anual / 1000))
     }
-    ant <- h$fob_kg[h$mes == f$mes[1] %m-% months(12)]
-    data.frame(especie = e, mercado = m, mes = f$mes[1], p10 = f$p10[1], p50 = f$p50[1], p90 = f$p90[1],
+    r <- f[f$mes == mes, ]
+    ant <- h$fob_kg[h$mes == mes %m-% months(12)]
+    data.frame(especie = e, mercado = m, mes = mes, p10 = r$p10, p50 = r$p50, p90 = r$p90, incierto = r$incierto,
                anterior = if (length(ant)) ant else NA_real_, toneladas_12m = vol_anual / 1000)
   })
   out <- do.call(rbind, filas)

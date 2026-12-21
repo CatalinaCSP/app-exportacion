@@ -6,29 +6,33 @@ Pestaña principal del dashboard: permite elegir especie, mercado y mes, ajustar
 ## Requirements
 
 ### Requirement: Selección del escenario
-La pestaña SHALL ofrecer las especies ordenadas por volumen exportado, los mercados de esa especie con envíos en los últimos 36 meses ordenados por volumen, y los 15 meses siguientes al último dato, marcando los que están fuera de temporada y los que ya pasaron sin datos publicados, preseleccionando el primero en temporada e indicando hasta qué mes hay datos.
+La pestaña SHALL ofrecer las especies ordenadas por volumen exportado, los mercados de esa especie con envíos en los últimos 36 meses ordenados por volumen, y los 15 meses siguientes al último dato. SHALL marcar los meses fuera de temporada, los de envíos marginales y los que ya pasaron sin datos publicados, e indicar hasta qué mes hay datos. SHALL preseleccionar el mismo mes que la tarjeta de la portada (el mes peak), o el primero en temporada si no lo hay.
 
 #### Scenario: Cambio de especie
 - **WHEN** el usuario elige otra especie
-- **THEN** la lista de mercados se actualiza y se selecciona el de mayor volumen
+- **THEN** la lista de mercados se actualiza, se selecciona el de mayor volumen y el mes preseleccionado es el de la tarjeta de esa fruta en la portada
 
 #### Scenario: Mes pasado sin datos publicados
 - **WHEN** hoy es diciembre de 2026 y el último dato es de octubre de 2026
 - **THEN** noviembre de 2026 aparece como "nov 2026 (ya pasó, sin datos publicados)" y la nota indica "Datos de Aduanas hasta oct 2026"
 
 ### Requirement: Resultado del escenario
-La pestaña SHALL mostrar el precio FOB estimado (declarado, valor central), el rango probable y la variación frente al mismo mes del año anterior, o "sin dato" si ese mes no hubo envíos, junto con una tabla de los datos usados en la estimación. La UI MUST NOT usar los términos «P10–P90» ni «mediana».
+La pestaña SHALL mostrar el precio FOB estimado (valor central), el rango probable y la variación frente al mismo mes del año anterior, o "sin dato" si ese mes no hubo envíos, junto con una tabla de los datos usados en la estimación. Si el rango es muy incierto, la tarjeta del rango SHALL decir «Muy incierto» en vez de los números. La UI MUST NOT usar los términos «P10–P90» ni «mediana».
 
 #### Scenario: Aviso fuera de temporada
-- **WHEN** el mes elegido está fuera de temporada
-- **THEN** se muestra un aviso de que la estimación es poco confiable
+- **WHEN** el mes elegido está fuera de temporada o es de envíos marginales
+- **THEN** se muestra un aviso de que ese mes no tiene estimación, sin precio ni rango
+
+#### Scenario: Rango muy incierto
+- **WHEN** el P90 del mes elegido supera `VISIBLE$ratio_max` veces su P10, o su P10 es menor que `VISIBLE$p10_min` veces el valor central
+- **THEN** la tarjeta del rango dice «Muy incierto», y el gráfico no muestra la barra del rango de ese mes ni sus números
 
 #### Scenario: Especie en consignación
-- **WHEN** la especie elegida vendió a firme menos de `CONSIGNACION$umbral_firme` de su volumen de los últimos `CONSIGNACION$meses`
+- **WHEN** la especie elegida no tiene serie en el Banco Central y vendió a firme menos de `CONSIGNACION$umbral_firme` de su volumen de los últimos `CONSIGNACION$meses`
 - **THEN** se muestra un aviso de que se vende mayormente en consignación, con su % a firme, y de que el FOB declarado al embarque es provisorio
 
 ### Requirement: Gráfico de serie y pronóstico
-La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pronóstico de temporada (mediana y banda P10–P90) y el mes seleccionado con su rango, cortando las líneas en los meses sin envíos.
+La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pronóstico de temporada (mediana y banda P10–P90) sin los meses de envíos marginales, y el mes seleccionado con su rango, cortando las líneas en los meses sin envíos.
 
 #### Scenario: Cambio de supuesto
 - **WHEN** el usuario cambia solo el mes (único supuesto que elige)
@@ -44,7 +48,7 @@ La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pron
 
 #### Scenario: Formato chileno
 - **WHEN** el usuario pasa el mouse por un punto o lee los ejes del gráfico
-- **THEN** los precios se muestran con coma decimal y punto de miles (p. ej. «US$ 1,17/kg»), los meses en español, y la marca del mes seleccionado indica su rango P10–P90
+- **THEN** los precios se muestran con coma decimal y punto de miles (p. ej. «US$ 1,17/kg»), los meses en español, y la marca del mes seleccionado indica su rango P10–P90 o «muy incierto»
 
 ### Requirement: Escenario coherente con el pronóstico
 El escenario de un mes futuro SHALL estimarse con la historia observada más los meses ya pronosticados antes de él, de modo que coincida con el pronóstico de temporada de ese mes.
@@ -80,3 +84,14 @@ La tarjeta del rango probable SHALL explicar su confiabilidad con datos de la va
 #### Scenario: Mercado estable
 - **WHEN** el error típico de la especie-mercado no supera en 30% al error general
 - **THEN** la tarjeta dice «En las pruebas, N de cada 10 precios publicados cayeron en el rango»
+
+### Requirement: Meses sin estimación
+La pestaña MUST NOT mostrar precio, rango ni tabla de datos para un mes fuera de temporada ni para un mes de envíos marginales, es decir, uno cuyo volumen típico no llega a `VISIBLE$frac_peak` del volumen del mes de más volumen de esa especie-mercado. En su lugar SHALL mostrar un aviso que diga «sin estimación» y pida elegir otro mes. El modelo SHALL seguir pronosticando esos meses para encadenar los siguientes.
+
+#### Scenario: Envíos marginales
+- **WHEN** el usuario elige noviembre de 2026 para cereza a China (cerca de 3% del volumen de enero)
+- **THEN** ve el aviso «Envíos marginales … sin estimación» y no ve precio ni rango
+
+#### Scenario: Fuera de temporada
+- **WHEN** el usuario elige julio de 2027 para cereza a China
+- **THEN** ve un aviso de que el mes no es parte de la temporada, sin estimación

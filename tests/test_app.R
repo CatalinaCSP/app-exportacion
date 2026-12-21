@@ -86,8 +86,11 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
   for (esp in c("Cereza", "Uva de mesa", "Manzana")) {
     session$setInputs(especie = esp)
     mercado <- hist |> filter(especie == esp) |> count(mercado, wt = kilos, sort = TRUE) |> pull(mercado)
-    session$setInputs(mercado = mercado[1], mes = as.character(max(hist$mes) %m+% months(3)))
+    # El mes por defecto es el de la tarjeta de la portada (el peak de la temporada)
+    mes_def <- mes_destacado(pronosticos[pronosticos$especie == esp & pronosticos$mercado == mercado[1], ])
+    session$setInputs(mercado = mercado[1], mes = as.character(mes_def))
     session$elapse(1000)
+    stopifnot(!defectos()$sin_estimacion)
     p <- escenario()
     stopifnot(nrow(p) == 1, p$p10 <= p$p50, p$p50 <= p$p90)
     # Sin selector de volumen: el simulador se quitó y se usa siempre el volumen típico
@@ -113,6 +116,17 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
     cat(sprintf("%-12s %-15s %s: P50 US$ %.2f (P10 %.2f - P90 %.2f)\n",
                 esp, mercado[1], fmt_mes(p$mes), p$p50, p$p10, p$p90))
   }
+  # Envíos marginales (cereza a China en noviembre: ~3% del mes peak): sin estimación
+  mg <- pronosticos[pronosticos$especie == "Cereza" & pronosticos$mercado == "China" & pronosticos$marginal, ]
+  stopifnot(nrow(mg) > 0)
+  session$setInputs(especie = "Cereza"); session$setInputs(mercado = "China", mes = as.character(mg$mes[1]))
+  session$elapse(1000)
+  stopifnot(defectos()$sin_estimacion, grepl("Envíos marginales", as.character(output$aviso$html)))
+  # Fuera de temporada (cereza a China en julio): también sin estimación
+  session$setInputs(mes = as.character(as.Date("2027-07-01")))
+  session$elapse(1000)
+  stopifnot(defectos()$sin_estimacion, grepl("sin estimación", as.character(output$aviso$html)))
+  cat("meses sin estimación ok:", fmt_mes(mg$mes[1]), "y", fmt_mes(as.Date("2027-07-01")), "\n")
 })
 
 testServer(mod_historico_server, args = list(hist = hist), {
@@ -195,7 +209,29 @@ invisible(mod_inicio_ui("inicio", hist, obj, pronosticos))
 testServer(mod_inicio_server, {
   session$setInputs(ir = "Cereza")   # navegar a Estimación no debe fallar
 })
-print(pan[, c("especie", "mercado", "mes", "p50", "anterior", "variacion")], row.names = FALSE, digits = 3)
+# Etapa 3: la tarjeta muestra el mes peak de la temporada en curso o la siguiente, nunca
+# un mes que ya pasó ni uno de envíos marginales, y ningún rango visible es absurdo
+hoy <- lubridate::floor_date(Sys.Date(), "month")
+stopifnot(all(pan$mes[ok_p] >= hoy), all(pan$mes[ok_p] > max(hist$mes)))
+clave <- function(d) paste(d$especie, d$mercado, d$mes)
+fp <- pronosticos[match(clave(pan[ok_p, ]), clave(pronosticos)), ]
+stopifnot(!any(fp$marginal), all(fp$pct_peak >= VISIBLE$frac_destacado | fp$pct_peak == max(fp$pct_peak)))
+vis <- pan[ok_p & !pan$incierto, ]
+stopifnot(all(vis$p10 >= VISIBLE$p10_min * vis$p50), all(vis$p90 <= VISIBLE$ratio_max * vis$p10))
+stopifnot(pan$mes[pan$especie == "Cereza"] == as.Date(paste0(lubridate::year(hoy) + (lubridate::month(hoy) > 1), "-01-01")))
+# Marcas de visibilidad: marginal por volumen, incierto por el ancho del rango
+stopifnot(all(c("pct_peak", "marginal", "incierto") %in% names(pronosticos)),
+          identical(pronosticos$marginal, pronosticos$pct_peak < VISIBLE$frac_peak),
+          !any(pronosticos$incierto & pronosticos$p90 <= VISIBLE$ratio_max * pronosticos$p10 &
+                 pronosticos$p10 >= VISIBLE$p10_min * pronosticos$p50))
+# Temporada en curso con solo la cola (menos de frac_destacado): se pasa a la siguiente
+ff <- data.frame(mes = seq(as.Date("2030-01-01"), by = "month", length.out = 9),
+                 kilos = c(10, 8, 0, 0, 50, 100, 60, 0, 0))
+ff$pct_peak <- ff$kilos / 100; ff$marginal <- ff$pct_peak < VISIBLE$frac_peak
+stopifnot(mes_destacado(ff, desde = as.Date("2030-01-01")) == as.Date("2030-06-01"),
+          mes_destacado(ff, desde = as.Date("2030-07-01")) == as.Date("2030-07-01"),
+          is.na(mes_destacado(ff, desde = as.Date("2030-08-01"))))
+print(pan[, c("especie", "mercado", "mes", "p10", "p50", "p90", "anterior", "variacion")], row.names = FALSE, digits = 3)
 cat("inicio ok
 ")
 
