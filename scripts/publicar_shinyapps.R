@@ -15,8 +15,8 @@ nombre_app <- Sys.getenv("NOMBRE_APP", "precios-fruta")
 
 archivos <- c(
   "app.R",
-  list.files("R", pattern = "\.R$", full.names = TRUE),
-  list.files("modules", pattern = "\.R$", full.names = TRUE),
+  list.files("R", pattern = "\\.R$", full.names = TRUE),
+  list.files("modules", pattern = "\\.R$", full.names = TRUE),
   list.files("www", recursive = TRUE, full.names = TRUE),
   "data/processed/dataset.rds",
   "models/modelo.rds",
