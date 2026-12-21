@@ -16,7 +16,7 @@ Rscript -e "shiny::runApp()"             # abre el dashboard
 La primera descarga de Aduanas (2015 a hoy, unos 140 archivos mensuales) tarda alrededor
 de 30 minutos. Después, `actualizar_todo.R` baja solo los meses nuevos.
 
-Las versiones exactas de R (4.2.1) y de los paquetes están en `renv.lock`. Para
+Las versiones exactas de R (4.6.2) y de los paquetes están en `renv.lock`. Para
 reproducirlas en otro equipo: `Rscript -e "renv::restore(lockfile = 'renv.lock')"`.
 
 ### Marca y contacto
@@ -50,6 +50,8 @@ utapp-exportacion && Rscript scriptsctualizar_todo.R"
 ```
 
 ## Publicar
+
+La app está publicada en <https://catalinacsp.shinyapps.io/precios-exportacion-fruta/>.
 
 El proyecto está preparado para dos caminos:
 
