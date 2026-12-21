@@ -100,7 +100,7 @@ LIMPIEZA <- list(
 # contacto = NA los botones "Contáctanos" y el llamado final de la
 # portada no se muestran. Pegar aquí la URL de la página de contacto del sitio.
 MARCA <- list(
-  nombre    = "Huerto Austral",
+  nombre    = "Huerto Frutal",
   producto  = "Fruta fresca de Chile · Precios de exportación",
   contacto  = NA_character_,   # URL de la página de contacto, p. ej. "https://<sitio>/contacto"
   sitio     = NA_character_    # sitio web de la empresa (pie de página)
