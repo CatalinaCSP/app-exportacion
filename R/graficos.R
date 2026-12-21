@@ -83,6 +83,7 @@ selector_especie <- function(id, especies, width = NULL) {
 # Textos de Highcharts en español y formato chileno de números (coma decimal, punto
 # de miles): se aplican en cada gráfico, así los tooltips con {point.y:,.2f} salen bien.
 LANG_HC <- list(
+  locale = "es-CL",  # Highcharts 12 formatea fechas con Intl según el locale
   decimalPoint = ",", thousandsSep = ".", loading = "Cargando...", noData = "Sin datos",
   months = c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
              "septiembre", "octubre", "noviembre", "diciembre"),
@@ -116,7 +117,10 @@ grafico_base <- function(titulo_y = NULL, titulo_x = NULL, leyenda = TRUE, x_fec
     highcharter::hc_legend(enabled = leyenda, align = "left", verticalAlign = "top", x = 40,
                            itemStyle = list(color = COLOR_TEXTO_2, fontSize = "12px", fontWeight = "normal"),
                            itemHiddenStyle = list(color = COLOR_EJE)) |>
-    highcharter::hc_plotOptions(series = list(animation = list(duration = 250),
+    # Sin etiquetas sobre las líneas (ya está la leyenda) y sin tope de puntos como
+    # objetos {x, y, ...} (Highcharts no dibuja más de 1000 si no se quita el tope)
+    highcharter::hc_plotOptions(series = list(animation = list(duration = 250), label = list(enabled = FALSE),
+                                              turboThreshold = 0,
                                               states = list(inactive = list(opacity = 0.6))))
   hc$x$conf_opts$lang <- utils::modifyList(hc$x$conf_opts$lang, LANG_HC)
   hc
@@ -159,7 +163,8 @@ avisar_listo <- function(hc) {
 # que no aparecen quedan como estaban. El mensaje se envía apenas se llama: con
 # observadores de prioridad alta, el gráfico se actualiza antes que tablas y tarjetas.
 actualizar_series <- function(id, session, series) {
-  highcharter::highchartProxy(id, session) |>
+  # highchartProxy no agrega el namespace del módulo (plotlyProxy sí): se agrega aquí
+  highcharter::highchartProxy(session$ns(id), session) |>
     highcharter::hcpxy_update(series = unname(series))
 }
 

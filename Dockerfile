@@ -8,7 +8,7 @@
 # deja los archivos nuevos y la app los toma sola, sin reiniciar el contenedor:
 #   docker run --rm -v "$PWD/data:/app/data" -v "$PWD/models:/app/models" -v "$PWD/logs:/app/logs" \
 #     precios-fruta Rscript scripts/actualizar_todo.R
-FROM rocker/r-ver:4.2.1
+FROM rocker/r-ver:4.6.2
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libcurl4-openssl-dev libssl-dev libxml2-dev zlib1g-dev libarchive-tools \
@@ -17,8 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Paquetes primero (capa que se reutiliza mientras renv.lock no cambie). Binarios de
-# Posit Package Manager para Ubuntu: instalar no compila nada.
-ENV RENV_CONFIG_REPOS_OVERRIDE=https://packagemanager.posit.co/cran/__linux__/jammy/latest
+# Posit Package Manager para Ubuntu 26.04 (resolute, la base de rocker/r-ver:4.6.2):
+# instalar no compila nada.
+ENV RENV_CONFIG_REPOS_OVERRIDE=https://packagemanager.posit.co/cran/__linux__/resolute/latest
 COPY renv.lock renv.lock
 RUN R -q -e "install.packages('renv', repos = Sys.getenv('RENV_CONFIG_REPOS_OVERRIDE'))" \
  && R -q -e "renv::restore(lockfile = 'renv.lock', library = .libPaths()[1], prompt = FALSE)"

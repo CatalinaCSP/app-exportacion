@@ -58,7 +58,7 @@ El proyecto está preparado para dos caminos:
 necesario (~20 MB). Ahí el disco no es persistente: cada mes se actualiza en este equipo y
 se vuelve a publicar.
 
-**Servidor propio con Docker** (VPS, Cloud Run, Azure…). `Dockerfile` usa R 4.2.1 y las
+**Servidor propio con Docker** (VPS, Cloud Run, Azure…). `Dockerfile` usa R 4.6.2 y las
 versiones de `renv.lock`:
 
 ```sh
