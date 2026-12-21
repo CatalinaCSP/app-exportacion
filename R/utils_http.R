@@ -60,5 +60,9 @@ leer_json_url <- function(url, query = list(), headers = character(), ...) {
   f <- tempfile(fileext = ".json")
   on.exit(unlink(f), add = TRUE)
   descargar_url(url, f, query = query, headers = headers)
-  jsonlite::fromJSON(paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), ...)
+  # El BCCh responde en Latin-1 (p. ej. "Dólar"); mindicador.cl, en UTF-8.
+  txt <- rawToChar(readBin(f, "raw", file.size(f)))
+  if (!validUTF8(txt)) txt <- iconv(txt, from = "latin1", to = "UTF-8")
+  Encoding(txt) <- "UTF-8"
+  jsonlite::fromJSON(txt, ...)
 }
