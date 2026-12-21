@@ -9,12 +9,12 @@ COLOR_EJE <- "#c2c2c2"
 COLOR_OTROS <- "#9c9c9c"
 FUENTE <- "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
 
-# Colores de la interfaz (no de los datos), los de la marca Inference: índigo profundo
-# y acento índigo. Se usan en el tema de Bootstrap; www/css/estilos.css repite los
-# mismos valores como variables CSS.
-COLOR_MARCA  <- "#1e1b4b"
-COLOR_ACENTO <- "#4f46e5"
-COLOR_FONDO  <- "#f6f7fb"
+# Colores de la interfaz (no de los datos), los de la marca exportadora: verde hoja
+# profundo, acento verde y fondo crema. Se usan en el tema de Bootstrap;
+# www/css/estilos.css repite los mismos valores como variables CSS.
+COLOR_MARCA  <- "#14361f"
+COLOR_ACENTO <- "#2e7d32"
+COLOR_FONDO  <- "#faf7f0"
 
 COLORES_MERCADO <- c(
   "Estados Unidos" = PALETA[1],

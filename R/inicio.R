@@ -1,14 +1,14 @@
 # Portada: panorama de la temporada por fruta ---------------------------------------
 
-# Logo de la marca: cuadrado con degradado azul-violeta y una línea de tendencia
+# Logo de la marca: fruta naranja con hoja verde, sobre un círculo verde hoja
 logo_marca <- function(tam = 30) {
   htmltools::HTML(sprintf(
     '<svg class="logo-marca" viewBox="0 0 32 32" width="%d" height="%d" aria-hidden="true">
-       <defs><linearGradient id="grad-logo" x1="0" y1="1" x2="1" y2="0">
-         <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
-       <rect width="32" height="32" rx="8" fill="url(#grad-logo)"/>
-       <path d="M8 21.5l5.2-5.6 3.6 3.4L24 11.5M19.4 11.5H24v4.6" fill="none" stroke="#fff"
-             stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+       <circle cx="16" cy="16" r="16" fill="#1f5c32"/>
+       <circle cx="15" cy="18.5" r="8" fill="#f28c28"/>
+       <ellipse cx="12" cy="16.5" rx="2" ry="3" fill="#ffffff" opacity=".3"/>
+       <path d="M15 10.8c0-2.4.7-4 2.2-5.2" stroke="#ffe2b8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+       <path d="M17 8.4c2.6-3 6.6-2.8 8.2-1.3-2 2.9-5.4 3.6-8.2 1.3z" fill="#9bd16a"/>
      </svg>', tam, tam))
 }
 
@@ -93,7 +93,7 @@ sparkline_svg <- function(h, f, color, mes_destacado = NULL, ancho = 260, alto =
       '<circle cx="%.1f" cy="%.1f" r="4" fill="#ffffff" stroke="%s" stroke-width="2"/>', x(i), y(pro[i]), color)
   }
   # Línea vertical tenue en el último dato: separa historia de pronóstico
-  corte <- sprintf('<line x1="%.1f" x2="%.1f" y1="2" y2="%d" stroke="#d6d9e6" stroke-width="1" stroke-dasharray="2 2"/>',
+  corte <- sprintf('<line x1="%.1f" x2="%.1f" y1="2" y2="%d" stroke="#ddd5c2" stroke-width="1" stroke-dasharray="2 2"/>',
                    x(match(ultimo, meses)), x(match(ultimo, meses)), alto - 2)
   htmltools::HTML(sprintf(
     '<svg class="sparkline" viewBox="0 0 %d %d" aria-hidden="true">%s%s%s%s%s</svg>',
