@@ -25,6 +25,11 @@ En [R/config.R](R/config.R), lista `MARCA`: nombre de la empresa, `contacto` (UR
 página de contacto) y `sitio`. Mientras `contacto` sea `NA`, los botones «Contáctanos» y la
 sección final de la portada no se muestran.
 
+La marca que se muestra es la de una exportadora ficticia (hoy «Huerto Frutal»); Inference
+aparece solo como crédito en el pie. Los colores de la interfaz están en
+[R/graficos.R](R/graficos.R) (`COLOR_MARCA`, `COLOR_ACENTO`, `COLOR_FONDO`) y repetidos como
+variables al inicio de [www/css/estilos.css](www/css/estilos.css): si se cambian, cambiar ambos.
+
 ## Actualización mensual
 
 Aduanas publica cada mes con unos 2 meses de atraso. `scripts/actualizar_todo.R`:

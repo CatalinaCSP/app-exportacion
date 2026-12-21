@@ -15,6 +15,13 @@ Dashboard Shiny de precios FOB de exportación de fruta chilena. Ver README.md p
   `nzchar(Sys.getenv("BCCH_USER"))`. El log debe decir "Tipo de cambio: API Banco Central";
   si dice "Uso mindicador.cl como respaldo", mostrar el motivo que aparece entre paréntesis.
 
+## Marca
+
+La marca visible es una exportadora ficticia, «Huerto Frutal» (`MARCA` en `R/config.R`).
+Inference va solo como crédito «Hecho por Inference» en el pie: no volver a ponerla como
+marca principal. Colores de la interfaz en `R/graficos.R` y en las variables de
+`www/css/estilos.css` (cambiar ambos).
+
 ## "Actualiza todo" / "actualiza los datos y la app"
 
 Significa actualizar los datos del dashboard y la app publicada, en este orden:
