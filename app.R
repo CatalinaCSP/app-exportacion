@@ -83,7 +83,8 @@ pie <- function(hist, obj) {
   tags$footer(class = "pie",
     div(class = "pie-marca", logo_marca(20),
         tags$span(tags$b(MARCA$nombre), " · Exportadora de fruta fresca"),
-        if (!is.na(MARCA$sitio)) tags$a(href = MARCA$sitio, target = "_blank", rel = "noopener", "· Visita nuestro sitio")),
+        if (!is.na(MARCA$sitio)) tags$a(href = MARCA$sitio, target = "_blank", rel = "noopener", "· Visita nuestro sitio"),
+        tags$span(class = "pie-credito", "Hecho por", logo_inference(18), tags$b("Inference"))),
     div(paste0(
       "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl), dólar observado del Banco Central de Chile. ",
       "Datos hasta ", fmt_mes(max(hist$mes)), ". Modelo entrenado el ",

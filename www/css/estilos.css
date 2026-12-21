@@ -364,6 +364,10 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 /* Pie con la marca */
 .pie-marca { display: flex; align-items: center; gap: 8px; color: var(--marca); font-size: 0.85rem; margin-bottom: 6px; }
 .pie-marca a { color: var(--acento); text-decoration: none; }
+/* Crédito de quien hizo el dashboard, a la derecha (abajo en pantallas angostas) */
+.pie-marca { flex-wrap: wrap; }
+.pie-credito { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--texto-2); }
+.pie-credito b { color: #1e1b4b; font-weight: 700; }
 
 /* Aviso informativo (confiabilidad): tono verde, no de alerta */
 .aviso.aviso-info { background: var(--acento-suave); border-color: #c5dfb8; border-left-color: var(--acento); color: #2f3a2c; }
