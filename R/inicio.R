@@ -12,6 +12,19 @@ logo_marca <- function(tam = 30) {
      </svg>', tam, tam))
 }
 
+# Logo de Inference, quien hizo el dashboard (crédito en el pie): cuadrado con
+# degradado azul-violeta y una línea de tendencia
+logo_inference <- function(tam = 20) {
+  htmltools::HTML(sprintf(
+    '<svg class="logo-inference" viewBox="0 0 32 32" width="%d" height="%d" aria-hidden="true">
+       <defs><linearGradient id="grad-inference" x1="0" y1="1" x2="1" y2="0">
+         <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+       <rect width="32" height="32" rx="8" fill="url(#grad-inference)"/>
+       <path d="M8 21.5l5.2-5.6 3.6 3.4L24 11.5M19.4 11.5H24v4.6" fill="none" stroke="#fff"
+             stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+     </svg>', tam, tam))
+}
+
 # Para cada especie, su mercado principal (el de más volumen en los últimos 36 meses,
 # el mismo que la pestaña Estimación elige por defecto) y el primer mes pronosticado
 # en temporada, comparado con el precio de ese mismo mes del año anterior.
