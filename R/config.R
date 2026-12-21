@@ -19,13 +19,15 @@ RUTAS <- list(
 # Especies -------------------------------------------------------------------
 # patron_sa: expresión regular sobre el código arancelario (8 dígitos, Sistema
 #            Armonizado chileno). 0806.20 son pasas, por eso uva usa 080610.
+#            Mandarina: hasta 2016 el código era 0805.20; desde la enmienda 2017 del
+#            Sistema Armonizado se divide en 0805.21 / 0805.22 / 0805.29.
 ESPECIES <- data.frame(
   especie    = c("Cereza", "Uva de mesa", "Arándano", "Manzana", "Pera",
                  "Kiwi", "Ciruela", "Durazno y nectarín", "Palta",
                  "Mandarina", "Limón"),
   patron_sa  = c("^080929", "^080610", "^081040", "^080810", "^080830",
                  "^081050", "^080940", "^080930", "^080440",
-                 "^0805(21|22|29)", "^080550"),
+                 "^0805(20|21|22|29)", "^080550"),
   stringsAsFactors = FALSE
 )
 
@@ -44,19 +46,23 @@ asignar_especie <- function(codigo_arancel) {
 MERCADOS <- c(
   "Estados Unidos" = "^U\\.?S\\.?A|ESTADOS UNIDOS|PUERTO RICO",
   "China"          = "^CHINA|HONG KONG",
-  "Europa"         = paste0("PAISES BAJOS|HOLANDA|REINO UNIDO|ALEMANIA|ESPANA|ITALIA|",
+  # Algunas glosas vienen truncadas («PAISES BAJO», «TERRITORIOS FRANCESE»)
+  "Europa"         = paste0("PAISES BAJO|HOLANDA|REINO UNIDO|ALEMANIA|ESPANA|ITALIA|",
                             "FRANCIA|BELGICA|SUECIA|DINAMARCA|NORUEGA|FINLANDIA|",
                             "POLONIA|PORTUGAL|IRLANDA|GRECIA|RUSIA|SUIZA|LITUANIA|",
-                            "LETONIA|ESTONIA|UCRANIA|AUSTRIA|REP\\.? CHECA|RUMANIA"),
+                            "LETONIA|ESTONIA|UCRANIA|AUSTRIA|CHECA|RUMANIA|MALTA|CHIPRE|",
+                            "BULGARIA|ALBANIA|CROACIA|ESLOVENIA|ESLOVAQUIA|HUNGRIA|SERBIA|",
+                            "ISLANDIA|LUXEMBURGO|MONTENEGRO|MACEDONIA|GEORGIA"),
   "Asia (otros)"   = paste0("COREA|TAIWAN|JAPON|THAILANDIA|TAILANDIA|VIETNAM|INDIA|",
                             "SINGAPUR|MALASIA|INDONESIA|FILIPINAS|BANGLADESH|CAMBODIA|",
                             "SRI LANKA|PAKISTAN"),
   "Latinoamérica"  = paste0("ARGENTINA|BRASIL|MEXICO|ECUADOR|PERU|COLOMBIA|BOLIVIA|",
                             "PARAGUAY|URUGUAY|VENEZUELA|COSTA RICA|PANAMA|GUATEMALA|",
                             "DOMINICANA|EL SALVADOR|HONDURAS|NICARAGUA|CUBA|MARTINICA|",
-                            "GUADELOUPE|GUADALUPE|TERR\\.? ?FRAN|TER\\.? ?HOLAN|ARUBA|CURAZAO|",
-                            "TRINIDAD|JAMAICA|HAITI|BAHAMAS|BARBADOS"),
+                            "GUADELOUPE|GUADALUPE|TERR[A-Z.]* ?FRAN|TER[A-Z.]* ?HOLAN|ARUBA|CURAZAO|",
+                            "TRINIDAD|JAMAICA|HAITI|BAHAMAS|BARBADOS|GUYANA|SURINAM|BELICE"),
   "Canadá"         = "CANADA",
+  "Oceanía"        = "NUEVA ZELAND|AUSTRALIA|NUEVA CALEDONIA|POLINESIA|FIJI|SAMOA|TAHITI",
   "Medio Oriente y África" = paste0("ARABIA|EMIR|ISRAEL|QATAR|KUWAIT|BAHREIN|OMAN|JORDANIA|",
                                     "LIBANO|TURQUIA|IRAK|IRAN|EGIPTO|LIBIA|ARGELIA|MARRUECOS|",
                                     "TUNEZ|SUDAN|SENEGAL|NIGERIA|ETIOPIA|SUDAFRICA|KENIA|GHANA|",
