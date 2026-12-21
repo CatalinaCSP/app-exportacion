@@ -40,6 +40,11 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
     f <- pronosticos[pronosticos$especie == r$especie & pronosticos$mercado == r$mercado, ]
     col <- color_especie(r$especie)
     sin_f <- is.na(r$p50)
+    # Si a la serie le falta el dato del último mes publicado, se dice hasta cuándo hay
+    ult_serie <- max(h$mes)
+    etiqueta_mes <- if (sin_f) "Próximo mes"
+      else if (ult_serie < max(hist$mes)) paste0("Estimado · último dato observado: ", fmt_mes_punto(ult_serie))
+      else paste(fmt_mes(r$mes), "· estimado")
     delta <- if (sin_f || is.na(r$variacion)) {
       span(class = "chip-delta neutro", if (sin_f) "fuera de temporada" else "sin dato del año anterior")
     } else if (abs(r$variacion) < 0.05) {
@@ -57,7 +62,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       div(class = "fruta-cabecera",
           icono_especie(r$especie, "fruta-icono"),
           div(div(class = "fruta-nombre", r$especie), div(class = "fruta-mercado", paste("→", r$mercado)))),
-      div(class = "fruta-mes", if (sin_f) "Próximo mes" else paste(fmt_mes(r$mes), "· estimado")),
+      div(class = "fruta-mes", etiqueta_mes),
       div(class = "fruta-precio",
           if (sin_f) "—" else tagList(span(class = "unidad", "US$"), fmt_num(r$p50), span(class = "unidad", "/kg"))),
       delta,
@@ -92,7 +97,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           div(class = "seccion-etiqueta", "Panorama de la temporada"),
           tags$h2("Precio de referencia por fruta"),
           tags$p(class = "seccion-texto",
-                 "Precio FOB de referencia para el próximo mes en temporada, en el mercado principal de cada fruta,",
+                 "Precio FOB de referencia para el primer mes de temporada sin datos observados, en el mercado principal de cada fruta,",
                  "con su rango probable y la comparación con el mismo mes del año anterior.",
                  "Haz clic en una fruta para ver el detalle.")),
       div(class = "grilla-frutas", tarjetas),
