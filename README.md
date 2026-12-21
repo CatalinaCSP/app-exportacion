@@ -133,6 +133,17 @@ anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
 pruebas se calibra el rango P10–P90 para que contenga ~80% de los
 valores finales. Los resultados se ven en la pestaña **Modelo**.
 
+Qué estimaciones se muestran (`VISIBLE` en [R/config.R](R/config.R)):
+
+- **Envíos marginales:** un mes que típicamente manda menos del 5% del volumen del mes peak
+  de esa fruta y mercado no se estima («envíos marginales, sin estimación»). Esos precios
+  son atípicos y sus rangos, absurdos (cereza a China en noviembre: US$ 3–19). El modelo los
+  sigue pronosticando para encadenar los meses siguientes.
+- **Rango muy incierto:** si el P90 supera 4 veces el P10, o el P10 es menor que 0,3 veces el
+  valor central, el rango se muestra como «muy incierto» en vez de los números.
+- **Portada:** cada tarjeta muestra el mes peak de la temporada en curso o la siguiente, el
+  de más volumen, nunca un mes que ya pasó (cereza: enero, no noviembre).
+
 ## Estructura
 
 ```

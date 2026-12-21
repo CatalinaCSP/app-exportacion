@@ -274,6 +274,42 @@ pronosticar_temporada <- function(obj, hist, especie_, mercado_, horizonte = 12,
                      horizonte = horizonte, tc = tc, ajuste_kilos = ajuste_kilos)
 }
 
+# Qué se muestra de cada pronóstico (ver VISIBLE en R/config.R):
+#   pct_peak  volumen supuesto / el del mes de más volumen de esa especie-mercado
+#   marginal  envíos marginales: no se muestra estimación
+#   incierto  rango demasiado ancho: se muestra «rango muy incierto» en vez de los números
+# El pronóstico guardado cubre 15 meses, así que el mes peak siempre está entre ellos.
+marcar_visibles <- function(pron) {
+  if (is.null(pron) || nrow(pron) == 0) return(pron)
+  peak <- stats::ave(pron$kilos, pron$especie, pron$mercado, FUN = function(k) max(k, na.rm = TRUE))
+  pron$pct_peak <- pron$kilos / peak
+  pron$marginal <- pron$pct_peak < VISIBLE$frac_peak
+  pron$incierto <- rango_incierto(pron$p10, pron$p50, pron$p90)
+  pron
+}
+
+rango_incierto <- function(p10, p50, p90) {
+  p10 < VISIBLE$p10_min * p50 | p90 > VISIBLE$ratio_max * p10
+}
+
+# Mes que destaca la portada para una especie-mercado: el de más volumen de la
+# temporada en curso o la siguiente. Una temporada es un tramo de meses seguidos que no
+# son marginales; se toma el primero que llega a VISIBLE$frac_destacado del mes peak
+# (así, si de la temporada en curso solo queda la cola, se pasa a la siguiente).
+# Nunca un mes que ya pasó (aunque Aduanas aún no lo publique): se parte en `desde`.
+# La cereza muestra enero y no noviembre. NA si no hay meses que no sean marginales.
+mes_destacado <- function(f, desde = lubridate::floor_date(Sys.Date(), "month")) {
+  f <- f[order(f$mes), ]
+  f <- f[!f$marginal & f$mes >= desde, ]
+  if (nrow(f) == 0) return(as.Date(NA))
+  tramo <- cumsum(c(TRUE, meses_entre(utils::head(f$mes, -1), f$mes[-1]) != 1))
+  maximo <- tapply(f$pct_peak, tramo, max)
+  elegido <- as.integer(names(maximo))[match(TRUE, maximo >= VISIBLE$frac_destacado)]
+  if (is.na(elegido)) elegido <- as.integer(names(which.max(maximo)))
+  f <- f[tramo == elegido, ]
+  f$mes[which.max(f$kilos)]
+}
+
 # Pronósticos de todas las combinaciones, guardados junto al modelo. Se recalculan
 # (y se vuelven a guardar) si faltan o son más antiguos que el dataset o el modelo.
 calcular_pronosticos <- function(obj, hist, horizonte = 15) {
@@ -288,12 +324,12 @@ cargar_pronosticos <- function(obj, hist, horizonte = 15) {
   if (vigente) {
     pr <- readRDS(ruta)
     if (identical(pr$horizonte, horizonte) && identical(pr$ultimo_mes, max(hist$mes))) {
-      return(pr$pronosticos)
+      return(marcar_visibles(pr$pronosticos))
     }
   }
   message("Calculando los pronósticos de temporada (se hace una vez)...")
   pr <- calcular_pronosticos(obj, hist, horizonte)
   tryCatch(saveRDS(pr, ruta), error = function(e)
     message("No se pudieron guardar los pronósticos en ", ruta, ": ", conditionMessage(e)))
-  pr$pronosticos
+  marcar_visibles(pr$pronosticos)
 }

@@ -55,6 +55,11 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       names(sort(tapply(d$kilos, d$mercado, sum), decreasing = TRUE)))
     por_combo <- split(hist, paste(hist$especie, hist$mercado, sep = "|"))
     historia_de <- function(e, m) por_combo[[paste(e, m, sep = "|")]]
+    pronostico_de <- function(e, m) {
+      f <- if (is.null(pronosticos)) NULL else pronosticos[pronosticos$especie == e & pronosticos$mercado == m, ]
+      if (is.null(f)) f <- data.frame(mes = as.Date(character(0)), marginal = logical(0))
+      f
+    }
     p12_tab <- precios_anio_anterior(hist)
     firme <- pct_firme_reciente(hist)
 
@@ -80,21 +85,32 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       req(!is.null(h))
       en_temp <- vapply(seq_along(meses), function(i)
         valores_defecto(h, input$especie, mercado_sel(), meses[i])$en_temporada, logical(1))
+      f <- pronostico_de(input$especie, mercado_sel())
+      marginal <- meses %in% f$mes[f$marginal]
       # Meses ya transcurridos pero sin datos publicados (Aduanas publica con ~1 mes
-      # de atraso) y meses fuera de temporada, marcados en la lista
+      # de atraso), meses fuera de temporada y de envíos marginales, marcados en la lista
       pasado <- meses < lubridate::floor_date(Sys.Date(), "month")
-      marcas <- mapply(function(p, t) paste(c(if (p) "ya pasó, sin datos publicados",
-                                              if (!t) "fuera de temporada"), collapse = " · "),
-                       pasado, en_temp)
+      marcas <- mapply(function(p, t, mg) paste(c(if (p) "ya pasó, sin datos publicados",
+                                                  if (!t) "fuera de temporada",
+                                                  if (t && mg) "envíos marginales"), collapse = " · "),
+                       pasado, en_temp, marginal)
       etiquetas <- paste0(fmt_mes(meses), ifelse(nzchar(marcas), paste0("  (", marcas, ")"), ""))
-      sel <- if (any(en_temp)) which(en_temp)[1] else 1
+      # Por defecto, el mismo mes que la tarjeta de la portada (el peak de la temporada)
+      destacado <- if (nrow(f)) mes_destacado(f) else as.Date(NA)
+      sel <- if (!is.na(destacado) && destacado %in% meses) match(destacado, meses) else
+        if (any(en_temp)) which(en_temp)[1] else 1
       updateSelectInput(session, "mes", choices = setNames(as.character(meses), etiquetas),
                         selected = as.character(meses[sel]))
     })
 
     defectos <- reactive({
       req(mercado_sel(), input$mes)
-      valores_defecto(hist, input$especie, mercado_sel(), as.Date(input$mes))
+      dv <- valores_defecto(hist, input$especie, mercado_sel(), as.Date(input$mes))
+      # Sin estimación: fuera de temporada o envíos marginales (VISIBLE$frac_peak)
+      f <- pronostico_de(input$especie, mercado_sel())
+      dv$marginal <- dv$en_temporada && as.Date(input$mes) %in% f$mes[f$marginal]
+      dv$sin_estimacion <- !dv$en_temporada || dv$marginal
+      dv
     })
 
     # Parámetros de la consulta, con una espera corta. La espera va aquí y no sobre la
@@ -143,7 +159,8 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       f <- if (is.null(pronosticos)) NULL else
         pronosticos[pronosticos$especie == input$especie & pronosticos$mercado == mercado_sel(), ]
       if (is.null(f)) f <- data.frame(mes = as.Date(character(0)), p10 = numeric(0),
-                                      p50 = numeric(0), p90 = numeric(0))
+                                      p50 = numeric(0), p90 = numeric(0), marginal = logical(0))
+      f <- f[!f$marginal, ]  # los meses de envíos marginales no se muestran
       list(h = completar_meses(h[, c("mes", "fob_kg", "kilos", "pct_firme")], hasta = ultimo_mes), f = f,
            color = color_especie(input$especie))  # el gráfico toma el color de la fruta
     })
@@ -159,9 +176,15 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       dv <- defectos()
       if (!dv$en_temporada) {
         return(div(class = "aviso",
-            "Atención: este mes no es parte de la temporada de", tags$b(input$especie),
-            "a", tags$b(mercado_sel()), "(en la historia hay a lo más envíos marginales).",
-            "La estimación es poco confiable y no tiene pronóstico."))
+            "Este mes no es parte de la temporada de", tags$b(tolower(input$especie)),
+            "a", tags$b(mercado_sel()), "(en la historia hay a lo más envíos marginales): sin estimación.",
+            "Elige otro mes de la lista."))
+      }
+      if (dv$marginal) {
+        return(div(class = "aviso",
+            "Envíos marginales: en este mes se envía típicamente menos del", paste0(VISIBLE$frac_peak * 100, "%"),
+            "del volumen del mes peak de", tags$b(tolower(input$especie)), "a", tags$b(mercado_sel()),
+            "y sus precios son atípicos: sin estimación. Elige otro mes de la lista."))
       }
       # Avisos de confiabilidad, según la validación realista (pestaña Modelo)
       avisos <- list()
@@ -185,7 +208,9 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
     output$tarjetas <- renderUI({
       # Todo sale del escenario estimado (no de las entradas actuales), para que los
       # textos siempre correspondan al precio que se muestra.
+      req(!defectos()$sin_estimacion)
       p <- escenario()
+      incierto <- rango_incierto(p$p10, p$p50, p$p90)
       h <- historia_de(p$especie, p$mercado)
       p12 <- h$fob_kg[h$mes == p$mes %m-% months(12)]
       var12 <- if (length(p12)) (p$p50 / p12 - 1) * 100 else NA
@@ -207,6 +232,9 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
           tarjeta(paste0("Precio FOB estimado (", if (especie_entrena_ajustado(p$especie)) "ajustado" else "declarado", ")"), tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
                   paste(p$especie, "·", p$mercado, "·", fmt_mes(p$mes)), clase = "tarjeta-principal",
                   icono = icono_especie(p$especie, "icono-tarjeta")),
+          if (incierto) tarjeta("Rango probable", "Muy incierto",
+                  paste0("En este mes el precio alto supera en más de ", VISIBLE$ratio_max,
+                         " veces al bajo: el valor central sirve solo como orientación")) else
           tarjeta("Rango probable",
                   tagList(unidad("US$"), paste(fmt_num(p$p10), "–", fmt_num(p$p90))),
                   if (error_alto(p$especie, p$mercado)) {
@@ -269,7 +297,8 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
         fmt_num(h$kilos / 1000, 0), " t",
         ifelse(is.na(h$pct_firme), "", paste0(" · ", fmt_num(h$pct_firme * 100, 0), "% a firme"))))
       texto_f <- if (hay_f) ifelse(is.na(fc$p50), NA, paste0(
-        "Rango probable: ", fmt_num(fc$p10), "–", fmt_num(fc$p90),
+        ifelse(rango_incierto(fc$p10, fc$p50, fc$p90), "Rango muy incierto",
+               paste0("Rango probable: ", fmt_num(fc$p10), "–", fmt_num(fc$p90))),
         " · ", fmt_num(fc$kilos / 1000, 0), " t supuestas")) else character(0)
       actualizar_series("grafico", session, list(
         list(id = "obs", color = col,
@@ -284,17 +313,20 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
     # Marca del escenario (series mes y rango): corre al cambiar cualquier supuesto.
     observe({
       req(input$grafico_listo)
-      e <- tryCatch(escenario(), error = function(x) NULL)
+      e <- tryCatch(if (!defectos()$sin_estimacion) escenario(), error = function(x) NULL)
       if (is.null(e)) {
         e <- list(mes = as.Date(character(0)), p50 = numeric(0), p10 = numeric(0), p90 = numeric(0))
       }
+      inc <- rango_incierto(e$p10, e$p50, e$p90)
+      r <- !inc  # rango muy incierto: sin barra ni números
       actualizar_series("grafico", session, list(
         list(id = "mes", data = puntos(x = ms(e$mes), y = e$p50,
-                                       rango = paste0(fmt_num(e$p10), "–", fmt_num(e$p90))[seq_along(e$mes)])),
-        list(id = "rango", data = puntos(x = ms(e$mes), low = e$p10, high = e$p90))))
+                                       rango = ifelse(inc, "muy incierto", paste0(fmt_num(e$p10), "–", fmt_num(e$p90))))),
+        list(id = "rango", data = puntos(x = ms(e$mes[r]), low = e$p10[r], high = e$p90[r]))))
     }, priority = 10)
 
     output$detalle <- renderTable({
+      req(!defectos()$sin_estimacion)
       e <- escenario()
       # El precio de referencia sale del último mes "relevante": se saltan envíos
       # marginales (menos de LIMPIEZA$frac_relevante del mayor mes del último año)

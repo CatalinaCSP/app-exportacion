@@ -42,6 +42,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
     r <- pan[i, ]
     h <- hist[hist$especie == r$especie & hist$mercado == r$mercado, ]
     f <- pronosticos[pronosticos$especie == r$especie & pronosticos$mercado == r$mercado, ]
+    f <- f[!f$marginal, ]  # el mini-gráfico no muestra los meses de envíos marginales
     col <- color_especie(r$especie)
     sin_f <- is.na(r$p50)
     delta <- if (sin_f || is.na(r$variacion)) {
@@ -61,7 +62,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       div(class = "fruta-cabecera",
           icono_especie(r$especie, "fruta-icono"),
           div(div(class = "fruta-nombre", r$especie), div(class = "fruta-mercado", paste("→", r$mercado)))),
-      div(class = "fruta-mes", if (sin_f) "Próximo mes" else paste(fmt_mes(r$mes), "· estimado")),
+      div(class = "fruta-mes", if (sin_f) "Próximo mes" else paste(fmt_mes(r$mes), "· mes peak · estimado")),
       div(class = "fruta-precio",
           if (sin_f) "—" else tagList(span(class = "unidad", "US$"), fmt_num(r$p50), span(class = "unidad", "/kg"))),
       delta,
@@ -78,7 +79,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
         class = "fruta-nota", title = texto_consignacion(r$especie, firme),
         paste0("FOB declarado provisorio · ", fmt_num(100 * firme[[r$especie]], 0), "% a firme")),
       div(class = "fruta-pie",
-          if (!sin_f) span(paste0("Rango ", fmt_num(r$p10), "–", fmt_num(r$p90))),
+          if (!sin_f) span(if (r$incierto) "Rango muy incierto" else paste0("Rango ", fmt_num(r$p10), "–", fmt_num(r$p90))),
           span(class = "fruta-ver", "Ver detalle →")))
   })
 
@@ -108,7 +109,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           div(class = "seccion-etiqueta", "Panorama de la temporada"),
           tags$h2("Precio de referencia por fruta"),
           tags$p(class = "seccion-texto",
-                 "Precio FOB de referencia para el primer mes de temporada sin datos observados, en el mercado principal de cada fruta,",
+                 "Precio FOB de referencia para el mes peak (el de más volumen) de la temporada en curso o la siguiente, en el mercado principal de cada fruta,",
                  "con su rango probable y la comparación con el mismo mes del año anterior.",
                  "Haz clic en una fruta para ver el detalle.")),
       div(class = "grilla-frutas", tarjetas),
@@ -118,6 +119,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
                     "valor final que registra el Banco Central (los últimos meses son provisorios). «Valor central declarado»: ",
                     "el precio sigue lo declarado en Aduanas y el rango, calibrado contra el valor final, es más ancho. ",
                     "«Declarado provisorio»: fruta sin serie en el Banco Central que se vende en consignación. ",
+                    "No se estiman los meses de envíos marginales (menos del ", VISIBLE$frac_peak * 100, "% del volumen del mes peak). ",
                     "Son estimaciones de referencia, no garantizan un precio y no anticipan quiebres bruscos de mercado."))),
 
     # Servicios
