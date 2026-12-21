@@ -24,6 +24,7 @@ COLORES_MERCADO <- c(
   "Latinoamérica"  = PALETA[5],
   "Canadá"         = PALETA[6],
   "Medio Oriente y África" = PALETA[7],
+  "Oceanía"        = PALETA[8],
   "Otros"          = COLOR_OTROS
 )
 

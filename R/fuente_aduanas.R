@@ -143,8 +143,10 @@ catalogo_aduanas <- function(anios) {
     i <- which(grepl(paste0("^registros?-de-exportacion(es)?-", anio, "$"), pk$name))
     if (length(i) == 0) return(NULL)
     rec <- pk$resources[[i[1]]]
-    rec <- rec[grepl("export", rec$name, ignore.case = TRUE) &
-               !grepl("bulto|transp|dtran|metadata", rec$name, ignore.case = TRUE) &
+    # "expo" y no "export": junio de 2018 se llama "2018 JUN EXPO" (y sus anexos
+    # "EXPO BUL" / "EXPO DTRAN", por eso se excluye "bul" y no solo "bulto")
+    rec <- rec[grepl("expo", rec$name, ignore.case = TRUE) &
+               !grepl("bul|transp|dtran|metadata", rec$name, ignore.case = TRUE) &
                tolower(rec$format) %in% c("rar", "zip"), c("name", "url")]
     if (nrow(rec) == 0) return(NULL)
     nm <- tolower(iconv(rec$name, to = "ASCII//TRANSLIT"))

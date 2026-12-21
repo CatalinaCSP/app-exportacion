@@ -8,6 +8,22 @@ hist <- readRDS(RUTAS$dataset)
 obj  <- readRDS(RUTAS$modelo)
 html <- function(x) as.character(x$html)
 
+# Cobertura de los datos: ningún mes faltante en el panel, cada especie con envíos
+# todos los años completos (así se detectó que faltaba la mandarina 2015–2016 por el
+# cambio de código arancelario) y casi nada en el mercado "Otros"
+meses_todos <- seq(min(hist$mes), max(hist$mes), by = "month")
+faltan_meses <- meses_todos[!meses_todos %in% hist$mes]
+if (length(faltan_meses)) stop("Meses sin datos: ", paste(format(faltan_meses, "%Y-%m"), collapse = ", "))
+anios_completos <- seq(lubridate::year(min(hist$mes)), lubridate::year(max(hist$mes)) - 1)
+for (e in unique(hist$especie)) {
+  a <- unique(lubridate::year(hist$mes[hist$especie == e]))
+  if (!all(anios_completos %in% a)) stop(e, " sin datos en ", paste(setdiff(anios_completos, a), collapse = ", "))
+}
+pct_otros <- sum(hist$kilos[hist$mercado == "Otros"]) / sum(hist$kilos)
+stopifnot(pct_otros < 0.005)
+cat(sprintf("cobertura ok: %d meses, %d especies, %.2f%% del volumen en «Otros»\n",
+            length(meses_todos), length(unique(hist$especie)), 100 * pct_otros))
+
 # Con datos de Aduanas, el % a firme siempre se puede calcular y está entre 0 y 1
 firme <- hist$pct_firme[grepl("Aduanas", hist$fuente)]
 stopifnot(!anyNA(firme), all(firme >= 0 & firme <= 1))
@@ -80,10 +96,10 @@ testServer(mod_historico_server, args = list(hist = hist), {
   # Meses sin envíos entre temporadas: y = null, para que la línea se corte
   eu <- tr[[which(names(COLORES_MERCADO) == "Europa")]]
   stopifnot(grepl('"y":null', json(eu$data)) || !anyNA(vapply(eu$data, function(p) as.numeric(p$y), 1)))
-  stopifnot(!is.null(ultima("temporada", 8)), !is.null(ultima("volumen", 8)))
+  stopifnot(!is.null(ultima("temporada", length(COLORES_MERCADO))), !is.null(ultima("volumen", length(COLORES_MERCADO))))
   session$setInputs(mercados = character(0))
   stopifnot(nrow(filtrados()) == 0)
-  stopifnot(!any(vapply(ultima("precio", 8), `[[`, logical(1), "visible")))
+  stopifnot(!any(vapply(ultima("precio", length(COLORES_MERCADO)), `[[`, logical(1), "visible")))
   cat("histórico ok (proxy en precio, temporada y volumen)\n")
 })
 
