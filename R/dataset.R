@@ -1,10 +1,89 @@
 # Construcción del panel mensual especie x mercado -------------------------------
 # Une las fuentes en una tabla con una fila por especie-mercado-mes:
-#   fob_kg      precio FOB promedio (US$/kg) = FOB total / kilos netos
+#   fob_kg_declarado, fob_declarado  precio FOB promedio (US$/kg) = FOB total / kilos
+#               netos, tal como se declaró en los DUS
+#   fob_kg_final, fob_final  lo mismo, ajustado con el valor final del Banco Central
+#               (= declarado si la especie no tiene serie). Es la verdad contra la que
+#               se valida el modelo y lo que muestra el Histórico como «ajustado».
+#   fob_kg, fob el precio del que aprende el modelo: el final en
+#               AJUSTE_BCCH$entrena_ajustado, el declarado en el resto
+#   factor      fob_final / fob_declarado (1 si la especie no tiene serie)
+#   ajuste      "Banco Central", "Banco Central (provisorio)", "Factor típico" o
+#               "Sin ajuste" (ver factores_bcch())
 #   kilos, fob  volumen y valor exportados
 #   pct_firme   % de kilos vendidos "a firme" (el resto, en consignación, declara
 #               un FOB provisorio que luego puede ajustarse)
 #   tc          dólar observado promedio del mes (CLP/US$)
+
+# Temporada julio–junio, p. ej. "2024-25" para nov 2024 o feb 2025
+temporada_jul <- function(mes) {
+  y <- lubridate::year(mes)
+  y0 <- ifelse(lubridate::month(mes) >= 7, y, y - 1)
+  sprintf("%d-%02d", y0, (y0 + 1) %% 100)
+}
+
+# Factor de ajuste por especie-mes: valor final del Banco Central / FOB declarado en
+# los DUS (todos los países). Reglas (parámetros en AJUSTE_BCCH):
+#   - meses con FOB declarado >= fob_min_musd: factor del mes;
+#   - meses chicos (envíos marginales): factor de su temporada jul–jun;
+#   - meses sin dato del Banco Central (o sin temporada con dato): "Factor típico",
+#     la mediana del factor de ese mes del año en los anios_tipico años previos;
+#   - los últimos meses_provisorio meses con dato: "Banco Central (provisorio)"; si
+#     su factor cae fuera del tope, se usa el factor típico;
+#   - especies sin serie: factor 1, "Sin ajuste".
+# El factor se acota a [factor_min, factor_max].
+factores_bcch <- function(adu, bcch, par = AJUSTE_BCCH) {
+  dus <- adu |>
+    dplyr::group_by(especie, mes) |>
+    dplyr::summarise(fob_dus = sum(fob), .groups = "drop")
+  con_serie <- ESPECIES$especie[!is.na(ESPECIES$serie_bcch)]
+  if (is.null(bcch) || nrow(bcch) == 0) {
+    return(dplyr::mutate(dus, factor = 1, ajuste = "Sin ajuste") |> dplyr::select(-fob_dus))
+  }
+  ultimo_bcch <- max(bcch$mes)
+  f <- dus |>
+    dplyr::left_join(dplyr::transmute(bcch, especie, mes, valor = valor_musd * 1e6), by = c("especie", "mes")) |>
+    dplyr::mutate(temporada = temporada_jul(mes), con_serie = especie %in% con_serie) |>
+    dplyr::group_by(especie, temporada) |>
+    dplyr::mutate(f_temp = sum(valor[!is.na(valor)]) / sum(fob_dus[!is.na(valor)])) |>
+    dplyr::ungroup() |>
+    dplyr::mutate(
+      f_temp = ifelse(is.finite(f_temp) & f_temp > 0, f_temp, NA_real_),
+      factor = dplyr::case_when(
+        !con_serie ~ 1,
+        is.na(valor) ~ NA_real_,
+        fob_dus >= par$fob_min_musd * 1e6 ~ valor / fob_dus,
+        TRUE ~ f_temp),
+      ajuste = dplyr::case_when(
+        !con_serie ~ "Sin ajuste",
+        is.na(factor) ~ "Factor típico",
+        mes > ultimo_bcch %m-% months(par$meses_provisorio) ~ "Banco Central (provisorio)",
+        TRUE ~ "Banco Central"))
+  # Un mes provisorio con factor fuera del tope suele ser un dato preliminar incompleto
+  # del Banco Central (p. ej. arándano oct 2026: 1,6 vs 4,6 US$ millones declarados):
+  # se reemplaza por el factor típico en vez de recortarlo al tope
+  raro <- f$ajuste == "Banco Central (provisorio)" & !is.na(f$factor) &
+    (f$factor < par$factor_min | f$factor > par$factor_max)
+  f$factor[raro] <- NA_real_
+  f$ajuste[raro] <- "Factor típico"
+  # Factor típico donde falta: mediana del mismo mes del año en los años previos
+  falta <- which(is.na(f$factor))
+  for (i in falta) {
+    ref <- f$factor[f$especie == f$especie[i] & lubridate::month(f$mes) == lubridate::month(f$mes[i]) &
+                      f$mes < f$mes[i] & f$mes >= f$mes[i] %m-% months(12 * par$anios_tipico) &
+                      f$ajuste != "Factor típico"]
+    f$factor[i] <- if (length(ref)) stats::median(ref) else 1
+  }
+  topado <- f$factor < par$factor_min | f$factor > par$factor_max
+  if (any(topado)) {
+    message("Ajuste Banco Central: ", sum(topado), " especie-mes con factor fuera de [",
+            par$factor_min, ", ", par$factor_max, "], se usa el tope: ",
+            paste(utils::head(paste0(f$especie[topado], " ", format(f$mes[topado], "%Y-%m"), " (",
+                                     round(f$factor[topado], 2), ")"), 8), collapse = ", "))
+  }
+  f$factor <- pmin(pmax(f$factor, par$factor_min), par$factor_max)
+  f[, c("especie", "mes", "factor", "ajuste")]
+}
 
 construir_dataset <- function(guardar = TRUE) {
   adu <- leer_cache_aduanas()
@@ -35,8 +114,19 @@ construir_dataset <- function(guardar = TRUE) {
       .groups = "drop"
     ) |>
     dplyr::relocate(pct_firme, .after = kilos) |>
-    dplyr::mutate(fob_kg = fob / kilos) |>
     dplyr::filter(kilos >= LIMPIEZA$kilos_min_mes)
+
+  # Ajuste con el valor final del Banco Central (mismo factor para todos los mercados
+  # de una especie-mes: la serie del Banco Central es nacional)
+  fac <- factores_bcch(adu, leer_exportaciones_bcch())
+  d <- d |>
+    dplyr::left_join(fac, by = c("especie", "mes")) |>
+    dplyr::mutate(factor = dplyr::coalesce(factor, 1), ajuste = dplyr::coalesce(ajuste, "Sin ajuste"),
+                  fob_declarado = fob, fob_kg_declarado = fob / kilos,
+                  fob_final = fob * factor, fob_kg_final = fob_final / kilos,
+                  fob = ifelse(especie_entrena_ajustado(especie), fob_final, fob_declarado),
+                  fob_kg = fob / kilos)
+  message("Ajuste Banco Central: ", paste(names(table(d$ajuste)), table(d$ajuste), sep = " ", collapse = " · "))
 
   tc <- leer_tipo_cambio()
   d <- if (!is.null(tc)) dplyr::left_join(d, tc[, c("mes", "tc")], by = "mes") else dplyr::mutate(d, tc = NA_real_)
@@ -57,6 +147,28 @@ pct_firme_reciente <- function(hist, meses = CONSIGNACION$meses) {
 en_consignacion <- function(especie, firme, umbral = CONSIGNACION$umbral_firme) {
   f <- unname(firme[especie])
   !is.na(f) & f < umbral
+}
+
+# ¿La especie tiene serie del Banco Central (valor final)?
+especie_ajustada <- function(especie) {
+  especie %in% ESPECIES$especie[!is.na(ESPECIES$serie_bcch)]
+}
+
+# ¿El modelo aprende del precio ajustado (y no del declarado)?
+especie_entrena_ajustado <- function(especie) {
+  especie %in% intersect(AJUSTE_BCCH$entrena_ajustado, ESPECIES$especie[!is.na(ESPECIES$serie_bcch)])
+}
+
+# Cómo se obtiene la estimación de una especie, para avisos y tarjetas
+texto_ajuste_estimacion <- function(especie) {
+  if (especie_entrena_ajustado(especie)) {
+    paste("precio ajustado con el valor final que registra el Banco Central (incluye los ajustes de valor",
+          "posteriores al embarque). Los últimos meses son provisorios.")
+  } else if (especie_ajustada(especie)) {
+    paste("el valor central sigue el FOB declarado en Aduanas, y el rango está calibrado contra el valor final",
+          "que registra el Banco Central. Por eso es ancho: la diferencia entre lo declarado y lo liquidado",
+          "cambia mucho de un año a otro y nadie la anticipa bien.")
+  } else NA_character_
 }
 
 # Aviso corto para tarjetas y la pestaña Estimación

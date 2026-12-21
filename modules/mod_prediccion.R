@@ -24,7 +24,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
       uiOutput(ns("tarjetas")),
       div(class = "panel-grafico",
           tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
-          tags$p(class = "nota", "Línea continua: precio FOB declarado en Aduanas. Línea punteada y banda:",
+          tags$p(class = "nota", "Línea continua: precio FOB observado (ajustado con el Banco Central en kiwi, manzana, pera y palta; declarado en el resto). Línea punteada y banda:",
                  "pronóstico de los próximos meses de temporada (valor central y rango probable, 8 de cada 10 casos).",
                  "Rombo: el mes seleccionado. El tamaño de cada punto indica el volumen del mes."),
           highcharter::highchartOutput(ns("grafico"), height = "400px")),
@@ -165,8 +165,11 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       }
       # Avisos de confiabilidad, según la validación realista (pestaña Modelo)
       avisos <- list()
-      if (en_consignacion(input$especie, firme)) avisos <- c(avisos, list(tags$span(
-        tags$b(paste0(input$especie, ":")), texto_consignacion(input$especie, firme))))
+      if (especie_ajustada(input$especie)) {
+        avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_ajuste_estimacion(input$especie))))
+      } else if (en_consignacion(input$especie, firme)) {
+        avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_consignacion(input$especie, firme))))
+      }
       err <- error_tipico(obj$validacion, input$especie, mercado_sel())
       if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(
         "En las pruebas, el error típico para", tags$b(tolower(input$especie), "a", mercado_sel()),
@@ -201,7 +204,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
         tags$span(class = "flecha", `aria-hidden` = "true", if (var12 >= 0) "▲" else "▼"),
         paste0(if (var12 >= 0) "+" else "−", fmt_num(abs(var12), 1), "%"))
       div(class = "fila-tarjetas",
-          tarjeta("Precio FOB estimado (declarado)", tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
+          tarjeta(paste0("Precio FOB estimado (", if (especie_entrena_ajustado(p$especie)) "ajustado" else "declarado", ")"), tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
                   paste(p$especie, "·", p$mercado, "·", fmt_mes(p$mes)), clase = "tarjeta-principal",
                   icono = icono_especie(p$especie, "icono-tarjeta")),
           tarjeta("Rango probable",
@@ -210,7 +213,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
                     "Rango más incierto: este mercado ha tenido cambios bruscos"
                   } else if (!is.null(obj$validacion)) {
                     paste("En las pruebas,", round(obj$validacion$cobertura_calibrada / 10),
-                          "de cada 10 precios publicados cayeron en el rango")
+                          "de cada 10 precios finales cayeron en el rango")
                   } else "Rango probable del precio", extra = barra),
           tarjeta("Frente al mismo mes del año anterior", variacion,
                   if (length(p12)) paste("año anterior: US$", fmt_num(p12), "/kg") else "no hubo envíos ese mes"))
@@ -218,7 +221,8 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
 
     output$titulo_grafico <- renderUI({
       tagList(icono_especie(input$especie),
-              paste("Precio FOB declarado de", tolower(input$especie), "a", mercado_sel(), "(US$/kg)"))
+              paste("Precio FOB", if (especie_entrena_ajustado(input$especie)) "ajustado" else "declarado", "de",
+                    tolower(input$especie), "a", mercado_sel(), "(US$/kg)"))
     })
 
     # El gráfico se dibuja una sola vez, vacío, con cinco series de id fijo:

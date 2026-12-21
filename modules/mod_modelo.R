@@ -14,9 +14,9 @@ mod_modelo_ui <- function(id) {
         tableOutput(ns("por_plazo"))),
     fluidRow(
       column(7, div(class = "panel-grafico",
-                    tags$h4("Precio publicado vs. estimado: mes actual y siguiente (US$/kg)"),
-                    tags$p(class = "nota", "Cada punto es una estimación hecha en las pruebas, comparada con el precio que",
-                           "después publicó Aduanas. Mientras más cerca de la diagonal, mejor."),
+                    tags$h4("Valor final vs. estimado: mes actual y siguiente (US$/kg)"),
+                    tags$p(class = "nota", "Cada punto es una estimación hecha en las pruebas, comparada con el valor final",
+                           "(FOB ajustado con el Banco Central; declarado en durazno, mandarina y limón). Mientras más cerca de la diagonal, mejor."),
                     highcharter::highchartOutput(ns("dispersion"), height = "380px"))),
       column(5, div(class = "panel-grafico",
                     tags$h4("Qué variables pesan más"),
@@ -49,7 +49,7 @@ mod_modelo_server <- function(id, obj) {
           paste0("(", fmt_mes(v$origenes[1]), " a ", fmt_mes(v$origenes[2]), "):"),
           "en cada uno se entrenó el modelo solo con los datos disponibles a esa fecha, se pronosticaron los",
           "12 meses siguientes sin conocer el volumen real, y se compararon", tags$b(fmt_num(v$n, 0)),
-          "estimaciones con los precios que después publicó Aduanas."),
+          "estimaciones con el valor final de esos meses."),
         tags$ul(class = "lista-hallazgos",
           tags$li(tags$b(paste0("Hacia adelante, el error típico es de ", pct(v$error_adelante, 0), ".")),
                   "Suponer el precio del año anterior da", pct(v$error_adelante_anio_anterior, 0),
@@ -63,10 +63,13 @@ mod_modelo_server <- function(id, obj) {
           tags$li(tags$b("No anticipa quiebres de mercado."),
                   "La caída del precio de la cereza en China en la temporada 2025–26 quedó fuera de los rangos:",
                   "en esa combinación el rango es menos confiable. Cada estimación muestra el error típico de su fruta y mercado."),
-          tags$li(tags$b("Se compara con el FOB declarado, no con el liquidado."),
-                  "En las frutas que se venden mayormente en consignación (cereza, arándano, uva, ciruela, palta),",
-                  "lo declarado al embarque es provisorio y se mueve menos que el valor final: acertarle a lo",
-                  "declarado no garantiza acertarle a lo que se liquidó.")))
+          tags$li(tags$b("Todo se mide contra el valor final, no contra lo declarado."),
+                  "El valor final es el FOB ajustado con el Banco Central, que incorpora los Informes de Variación de",
+                  "Valor. En kiwi, manzana, pera y palta el modelo aprende de ese valor final; en cereza, uva, ciruela",
+                  "y arándano aprende de lo declarado, porque en pruebas desde 2019 así se equivocaba menos, pero su",
+                  "rango se calibra contra el valor final. En las pruebas, los últimos meses antes de cada fecha usan el",
+                  "factor de ajuste típico, porque en ese momento el valor final aún no existía. Durazno, mandarina y",
+                  "limón no tienen serie del Banco Central y se comparan con lo declarado.")))
     })
 
     output$por_plazo <- renderTable({
@@ -82,11 +85,11 @@ mod_modelo_server <- function(id, obj) {
       req(v)
       d <- v$cerca
       lim <- c(0, max(c(d$fob_kg, d$p50)) * 1.05)
-      grafico_base(titulo_y = "Estimado (US$/kg)", titulo_x = "Publicado (US$/kg)", leyenda = FALSE) |>
+      grafico_base(titulo_y = "Estimado (US$/kg)", titulo_x = "Valor final (US$/kg)", leyenda = FALSE) |>
         highcharter::hc_xAxis(min = 0, max = lim[2]) |>
         highcharter::hc_yAxis(min = 0, max = lim[2]) |>
         highcharter::hc_tooltip(shared = FALSE, headerFormat = "",
-                                pointFormat = "{point.nombre}<br/>Publicado: US$ {point.x:,.2f} · Estimado: US$ {point.y:,.2f}") |>
+                                pointFormat = "{point.nombre}<br/>Valor final: US$ {point.x:,.2f} · Estimado: US$ {point.y:,.2f}") |>
         highcharter::hc_add_series(type = "scatter", name = "Estimaciones", color = color_alfa(PALETA[1], 0.7),
                                    marker = list(radius = 4, symbol = "circle", lineColor = "#ffffff", lineWidth = 1),
                                    data = puntos(x = d$fob_kg, y = d$p50,

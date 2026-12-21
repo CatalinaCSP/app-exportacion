@@ -10,13 +10,16 @@ mod_historico_ui <- function(id, hist) {
         selectizeInput(ns("mercados"), "Mercados", choices = names(COLORES_MERCADO), multiple = TRUE,
                        width = "420px", options = list(plugins = list("remove_button"))),
         sliderInput(ns("anios"), "Años", min = anios[1], max = anios[2],
-                    value = c(max(anios[1], anios[2] - 5), anios[2]), sep = "", step = 1, width = "260px")),
+                    value = c(max(anios[1], anios[2] - 5), anios[2]), sep = "", step = 1, width = "260px"),
+        radioButtons(ns("tipo_precio"), "Precio", inline = TRUE,
+                     choices = c("Ajustado (valor final)" = "ajustado", "Declarado en Aduanas" = "declarado"))),
+    uiOutput(ns("nota_ajuste")),
     fluidRow(
       column(7, div(class = "panel-grafico",
-                    tags$h4("Precio FOB declarado mensual (US$/kg)"),
+                    tags$h4("Precio FOB mensual (US$/kg)"),
                     highcharter::highchartOutput(ns("precio"), height = "360px"))),
       column(5, div(class = "panel-grafico",
-                    tags$h4("Perfil de temporada: precio FOB declarado promedio por mes (US$/kg)"),
+                    tags$h4("Perfil de temporada: precio FOB promedio por mes (US$/kg)"),
                     highcharter::highchartOutput(ns("temporada"), height = "360px")))
     ),
     div(class = "panel-grafico",
@@ -61,8 +64,30 @@ mod_historico_server <- function(id, hist) {
     meses_temp <- c(7:12, 1:6)  # temporada julio-junio, como se ordena la fruta chilena
     etiquetas <- c("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-    # Filas filtradas; sin mercados elegidos, ninguna (los gráficos quedan vacíos)
-    filtrados <- reactive(if (length(mercados_sel())) datos() else hist[0, ])
+    # Filas filtradas; sin mercados elegidos, ninguna (los gráficos quedan vacíos).
+    # fob y fob_kg pasan a ser el valor final (ajustado) o el declarado en los DUS,
+    # según el botón (el dataset guarda en fob_kg el precio del que aprende el modelo)
+    declarado <- reactive(identical(input$tipo_precio, "declarado"))
+    con_precio <- function(d) {
+      if (!"fob_final" %in% names(d)) return(d)
+      if (declarado()) { d$fob <- d$fob_declarado; d$fob_kg <- d$fob_kg_declarado }
+      else { d$fob <- d$fob_final; d$fob_kg <- d$fob_kg_final }
+      d
+    }
+    filtrados <- reactive(con_precio(if (length(mercados_sel())) datos() else hist[0, ]))
+
+    output$nota_ajuste <- renderUI({
+      ajustada <- especie_ajustada(input$especie)
+      texto <- if (!ajustada) {
+        paste(input$especie, "no tiene serie de exportaciones en el Banco Central: el precio es el declarado en Aduanas.")
+      } else if (declarado()) {
+        "Precio tal como se declaró al embarcar (DUS). En consignación es una estimación del exportador."
+      } else {
+        paste("Precio ajustado con el valor final que registra el Banco Central (incluye los Informes de Variación",
+              "de Valor). Los últimos meses son provisorios: el Banco Central aún puede revisarlos.")
+      }
+      tags$p(class = "nota nota-filtros", texto)
+    })
 
     # Una serie vacía e invisible por mercado
     series_vacias <- function(hc, tipo, formato, ...) {
@@ -148,8 +173,9 @@ mod_historico_server <- function(id, hist) {
       d <- datos() |>
         dplyr::arrange(dplyr::desc(mes), mercado) |>
         dplyr::transmute(Mes = format(mes, "%Y-%m"), Mercado = mercado,
-                         `FOB US$/kg` = round(fob_kg, 2), Toneladas = round(kilos / 1000),
-                         `FOB miles US$` = round(fob / 1000),
+                         `FOB ajustado US$/kg` = round(fob_kg_final, 2), `FOB declarado US$/kg` = round(fob_kg_declarado, 2),
+                         Ajuste = ajuste, Toneladas = round(kilos / 1000),
+                         `FOB ajustado miles US$` = round(fob_final / 1000),
                          `% a firme` = round(pct_firme * 100))
       archivo <- paste0("precio_fob_", gsub("[^a-z0-9]+", "_", tolower(iconv(input$especie, to = "ASCII//TRANSLIT"))))
       DT::datatable(d, rownames = FALSE, extensions = "Buttons", class = "table table-hover",
@@ -158,8 +184,8 @@ mod_historico_server <- function(id, hist) {
                                                   list(extend = "excel", text = "Descargar Excel", filename = archivo)),
                                    language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"))) |>
         # Formato chileno: punto de miles, coma decimal
-        DT::formatRound("FOB US$/kg", 2, mark = ".", dec.mark = ",") |>
-        DT::formatRound(c("Toneladas", "FOB miles US$", "% a firme"), 0, mark = ".", dec.mark = ",")
+        DT::formatRound(c("FOB ajustado US$/kg", "FOB declarado US$/kg"), 2, mark = ".", dec.mark = ",") |>
+        DT::formatRound(c("Toneladas", "FOB ajustado miles US$", "% a firme"), 0, mark = ".", dec.mark = ",")
     }, server = FALSE)  # la tabla completa va al navegador: así CSV/Excel exportan todas las filas, no solo la página visible
   })
 }
