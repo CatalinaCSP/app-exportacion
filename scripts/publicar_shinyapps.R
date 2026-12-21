@@ -11,7 +11,7 @@
 # nuevos se suben volviendo a publicar. Solo se envía lo que la app necesita (unos
 # 20 MB): ni los datos crudos ni los scripts de descarga.
 
-nombre_app <- Sys.getenv("NOMBRE_APP", "precios-fruta")
+nombre_app <- Sys.getenv("NOMBRE_APP", "precios-exportacion-fruta")
 
 archivos <- c(
   "app.R",
