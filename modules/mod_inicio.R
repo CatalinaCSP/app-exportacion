@@ -92,7 +92,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           div(class = "seccion-etiqueta", "Panorama de la temporada"),
           tags$h2("Precio de referencia por fruta"),
           tags$p(class = "seccion-texto",
-                 "Precio FOB de referencia para el próximo mes en temporada, en el mercado principal de cada fruta,",
+                 "Precio FOB de referencia para el primer mes de temporada sin datos observados, en el mercado principal de cada fruta,",
                  "con su rango probable y la comparación con el mismo mes del año anterior.",
                  "Haz clic en una fruta para ver el detalle.")),
       div(class = "grilla-frutas", tarjetas),
