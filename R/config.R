@@ -97,11 +97,11 @@ LIMPIEZA <- list(
 
 # Marca ----------------------------------------------------------------------------
 # Quién ofrece el dashboard y a dónde llevan los botones de contacto. Con
-# contacto = NA los botones "Agenda una conversación" y el llamado final de la
+# contacto = NA los botones "Contáctanos" y el llamado final de la
 # portada no se muestran. Pegar aquí la URL de la página de contacto del sitio.
 MARCA <- list(
-  nombre    = "Inference",
-  producto  = "Precios de exportación de fruta",
+  nombre    = "Huerto Austral",
+  producto  = "Fruta fresca de Chile · Precios de exportación",
   contacto  = NA_character_,   # URL de la página de contacto, p. ej. "https://<sitio>/contacto"
   sitio     = NA_character_    # sitio web de la empresa (pie de página)
 )

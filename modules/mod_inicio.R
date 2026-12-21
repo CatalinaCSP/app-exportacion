@@ -1,6 +1,6 @@
 # Módulo: portada ------------------------------------------------------------------
-# Presenta el servicio a empresas exportadoras: propuesta de valor, cifras del modelo,
-# panorama de la temporada por fruta y llamados a contacto. Todo se arma una vez al
+# Portada de la exportadora: presentación de la marca, cifras del modelo, panorama
+# de la temporada por fruta, compromisos con productores y llamados a contacto. Todo se arma una vez al
 # iniciar la app (no depende de la sesión), salvo la navegación al hacer clic.
 
 # Sin destino configurado (MARCA$contacto en R/config.R) no se muestra: un botón que no
@@ -75,15 +75,15 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
   div(class = "inicio",
     # Portada principal
     div(class = "hero",
-      div(class = "hero-etiqueta", "Inteligencia de mercado · Fruta fresca · Chile"),
-      tags$h1("El precio de referencia", tags$br(), span(class = "texto-degradado", "de tu fruta en cada mercado")),
+      div(class = "hero-etiqueta", "Fruta fresca de Chile para el mundo"),
+      tags$h1("Del huerto chileno", tags$br(), span(class = "texto-degradado", "a cada mercado del mundo")),
       tags$p(class = "hero-texto",
-             "Precio FOB de referencia por especie, mercado y mes, con un rango probable para presupuestar,",
-             "y la historia de cada temporada. Basado en datos de Aduanas desde ", paste0(desde, ","),
-             "y validado contra lo que realmente ocurrió."),
+             "Compartimos con nuestros productores y clientes el precio FOB de referencia de cada fruta,",
+             "por mercado y mes, con un rango probable para planificar la temporada. Basado en datos de",
+             "Aduanas desde ", paste0(desde, ","), "y validado contra lo que realmente ocurrió."),
       div(class = "hero-botones",
-          boton_contacto("Agenda una conversación", "boton boton-blanco"),
-          tags$a(class = "boton boton-contorno", href = "#", onclick = ir(""), "Probar el estimador →")),
+          boton_contacto("Contáctanos", "boton boton-naranja"),
+          tags$a(class = "boton boton-blanco", href = "#", onclick = ir(""), "Ver precios de la temporada →")),
       cifras),
 
     # Panorama de la temporada
@@ -104,24 +104,24 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
     # Servicios
     div(class = "seccion-inicio",
       div(class = "seccion-cabecera",
-          div(class = "seccion-etiqueta", "Para empresas exportadoras"),
-          tags$h2("Lo llevamos a los datos de tu empresa")),
+          div(class = "seccion-etiqueta", "Para nuestros productores"),
+          tags$h2("Información para planificar cada temporada")),
       div(class = "grilla-servicios",
         servicio(svg('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
-                 "Tus precios frente al mercado",
-                 "Comparamos tus liquidaciones por especie, variedad y mercado con el precio de referencia, para ver dónde estás sobre o bajo el promedio."),
+                 "Tu liquidación frente al mercado",
+                 "Compara lo que recibiste por especie y mercado con el precio de referencia de Chile, mes a mes."),
         servicio(svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h3M8 17h6"/>'),
-                 "Reportes automáticos",
-                 "Informes de temporada que se actualizan solos con cada publicación de Aduanas y llegan a tu equipo."),
+                 "Datos al día",
+                 "Los precios se actualizan con cada publicación de Aduanas, sin esperar al cierre de la temporada."),
         servicio(svg('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
-                 "Dashboards a medida",
-                 "Tableros como este para tu área comercial, conectados a tus datos y con los indicadores que usas para decidir."))),
+                 "Mercados y especies",
+                 "Revisa la historia de precios y volúmenes de cada fruta en Estados Unidos, China, Europa y los demás destinos."))),
 
     # Llamado final (solo si hay a dónde llevar al visitante)
     if (hay_contacto()) div(class = "cta-final",
-      tags$h2("¿Exportas fruta? Conversemos."),
-      tags$p("Te mostramos cómo se vería este análisis con tus especies, mercados y datos."),
-      boton_contacto("Agenda una conversación", "boton boton-blanco"))
+      tags$h2("¿Produces fruta? Exportemos juntos."),
+      tags$p("Conversemos sobre tus especies, tu temporada y los mercados donde llegar."),
+      boton_contacto("Contáctanos", "boton boton-naranja"))
   )
 }
 

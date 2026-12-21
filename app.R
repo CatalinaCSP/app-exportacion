@@ -51,8 +51,8 @@ tema <- bslib::bs_theme(
   bg = "#ffffff", fg = COLOR_TEXTO, "body-bg" = COLOR_FONDO,
   # Inter (la tipografía de la marca) si hay internet; si no, la del sistema
   base_font = bslib::font_collection("Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"),
-  "border-radius" = "0.5rem", "border-radius-lg" = "0.875rem", "border-color" = "#e5e7f0",
-  "input-border-color" = "#d7dbe8", "headings-font-weight" = 700,
+  "border-radius" = "0.5rem", "border-radius-lg" = "0.875rem", "border-color" = "#e8e2d3",
+  "input-border-color" = "#d9d2bf", "headings-font-weight" = 700,
   "navbar-padding-y" = "0.6rem")
 
 # Marca de la barra superior: logo + nombre de la empresa + producto
@@ -82,7 +82,7 @@ hoja_estilos <- tags$link(rel = "stylesheet", href = paste0(
 pie <- function(hist, obj) {
   tags$footer(class = "pie",
     div(class = "pie-marca", logo_marca(20),
-        tags$span("Desarrollado por ", tags$b(MARCA$nombre)),
+        tags$span(tags$b(MARCA$nombre), " · Exportadora de fruta fresca"),
         if (!is.na(MARCA$sitio)) tags$a(href = MARCA$sitio, target = "_blank", rel = "noopener", "· Visita nuestro sitio")),
     div(paste0(
       "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl), dólar observado del Banco Central de Chile. ",

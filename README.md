@@ -22,7 +22,7 @@ reproducirlas en otro equipo: `Rscript -e "renv::restore(lockfile = 'renv.lock')
 ### Marca y contacto
 
 En [R/config.R](R/config.R), lista `MARCA`: nombre de la empresa, `contacto` (URL de la
-página de contacto) y `sitio`. Mientras `contacto` sea `NA`, los botones «Conversemos» y la
+página de contacto) y `sitio`. Mientras `contacto` sea `NA`, los botones «Contáctanos» y la
 sección final de la portada no se muestran.
 
 ## Actualización mensual
