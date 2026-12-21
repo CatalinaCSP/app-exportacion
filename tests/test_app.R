@@ -176,5 +176,21 @@ stopifnot(grepl("Datos desactualizados", as.character(app_env$aviso_desactualiza
 app_env$estado_app$fechas <- "otra"          # simula archivos nuevos: debe recargar
 e3 <- app_env$cargar_estado()
 stopifnot(!identical(app_env$estado_app$fechas, "otra"), nrow(e3$hist) == nrow(hist))
+# Textos honestos: la app dice que el FOB es el declarado, marca las especies en
+# consignación y no promete lo que no hace
+ui_html <- as.character(app_env$ui(NULL))
+for (frase in c("FOB declarado", "es una marca de demostración", "Referencia para conversar tu liquidación",
+                "El FOB no es el retorno al productor", "unos 2 meses de atraso", "FOB declarado provisorio")) {
+  if (!grepl(frase, ui_html, fixed = TRUE)) stop("Falta en la UI: «", frase, "»")
+}
+for (frase in c("lo que realmente ocurrió", "Tu liquidación frente al mercado", "Datos al día", "P10–P90")) {
+  if (grepl(frase, ui_html, fixed = TRUE)) stop("La UI todavía dice: «", frase, "»")
+}
+firme <- pct_firme_reciente(hist)
+stopifnot(en_consignacion("Cereza", firme), !en_consignacion("Manzana", firme),
+          identical(en_consignacion("No existe", firme), FALSE))
+cat("textos ok (FOB declarado, consignación:",
+    paste(names(firme)[en_consignacion(names(firme), firme)], collapse = ", "), ")\n")
+
 cat("app ok (recarga de datos y aviso de desactualizados)
 ")

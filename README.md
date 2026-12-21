@@ -26,7 +26,8 @@ página de contacto) y `sitio`. Mientras `contacto` sea `NA`, los botones «Cont
 sección final de la portada no se muestran.
 
 La marca que se muestra es la de una exportadora ficticia (hoy «Huerto Frutal»); Inference
-aparece solo como crédito en el pie. Los colores de la interfaz están en
+aparece solo como crédito en el pie. Mientras `MARCA$demostracion` sea `TRUE`, el pie dice
+que es una marca de demostración; con una empresa real, ponerlo en `FALSE`. Los colores de la interfaz están en
 [R/graficos.R](R/graficos.R) (`COLOR_MARCA`, `COLOR_ACENTO`, `COLOR_FONDO`) y repetidos como
 variables al inicio de [www/css/estilos.css](www/css/estilos.css): si se cambian, cambiar ambos.
 

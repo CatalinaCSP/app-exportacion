@@ -95,6 +95,15 @@ LIMPIEZA <- list(
   frac_relevante = 0.01
 )
 
+# Consignación ---------------------------------------------------------------------
+# Especies que se venden mayormente en consignación: el FOB que declaran los DUS es
+# provisorio y el valor final (Informe de Variación de Valor) puede ser muy distinto.
+# Se marcan en la app si menos de `umbral_firme` del volumen de los últimos `meses`
+# se vendió a firme. Con 0,20 quedan marcadas cereza, arándano, uva, ciruela, durazno,
+# palta y cítricos (≤12% a firme); no pera, kiwi ni manzana (23–42%), en las que lo
+# declarado difirió del valor final del Banco Central solo ±5–9% por temporada.
+CONSIGNACION <- list(umbral_firme = 0.20, meses = 36)
+
 # Marca ----------------------------------------------------------------------------
 # Quién ofrece el dashboard y a dónde llevan los botones de contacto. Con
 # contacto = NA los botones "Contáctanos" y el llamado final de la
@@ -103,5 +112,7 @@ MARCA <- list(
   nombre    = "Huerto Frutal",
   producto  = "Fruta fresca de Chile · Precios de exportación",
   contacto  = NA_character_,   # URL de la página de contacto, p. ej. "https://<sitio>/contacto"
-  sitio     = NA_character_    # sitio web de la empresa (pie de página)
+  sitio     = NA_character_,   # sitio web de la empresa (pie de página)
+  # TRUE mientras la marca sea ficticia: el pie dice que es de demostración
+  demostracion = TRUE
 )

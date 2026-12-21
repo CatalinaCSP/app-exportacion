@@ -46,6 +46,25 @@ construir_dataset <- function(guardar = TRUE) {
   d
 }
 
+# % del volumen vendido a firme por especie en los últimos CONSIGNACION$meses (0 a 1),
+# todos los mercados juntos. Solo cuenta filas con dato de modalidad (Aduanas).
+pct_firme_reciente <- function(hist, meses = CONSIGNACION$meses) {
+  h <- hist[hist$mes > max(hist$mes) %m-% months(meses) & !is.na(hist$pct_firme), ]
+  sapply(split(h, h$especie), function(d) sum(d$pct_firme * d$kilos) / sum(d$kilos))
+}
+
+# ¿La especie se vende mayormente en consignación? (FOB declarado provisorio)
+en_consignacion <- function(especie, firme, umbral = CONSIGNACION$umbral_firme) {
+  f <- unname(firme[especie])
+  !is.na(f) & f < umbral
+}
+
+# Aviso corto para tarjetas y la pestaña Estimación
+texto_consignacion <- function(especie, firme) {
+  paste0("Mayormente en consignación (", fmt_num(100 * firme[[especie]], 0), "% a firme): ",
+         "el FOB declarado al embarque es provisorio y el valor final puede ser bastante distinto.")
+}
+
 # Países que cayeron en "Otros" (para ajustar MERCADOS en R/config.R)
 paises_sin_mercado <- function(n = 20) {
   adu <- leer_cache_aduanas()

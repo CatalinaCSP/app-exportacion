@@ -14,7 +14,7 @@ mod_modelo_ui <- function(id) {
         tableOutput(ns("por_plazo"))),
     fluidRow(
       column(7, div(class = "panel-grafico",
-                    tags$h4("Precio real vs. estimado: mes actual y siguiente (US$/kg)"),
+                    tags$h4("Precio publicado vs. estimado: mes actual y siguiente (US$/kg)"),
                     tags$p(class = "nota", "Cada punto es una estimación hecha en las pruebas, comparada con el precio que",
                            "después publicó Aduanas. Mientras más cerca de la diagonal, mejor."),
                     highcharter::highchartOutput(ns("dispersion"), height = "380px"))),
@@ -57,12 +57,16 @@ mod_modelo_server <- function(id, obj) {
           tags$li(tags$b("Desde el segundo mes, la estimación promedia el modelo con el precio del año anterior."),
                   "Más allá del mes siguiente el modelo solo no superaba a esa regla simple; de los modelos",
                   "probados, el promedio de ambos fue el que menos se equivocó en esos plazos."),
-          tags$li(tags$b(paste0("El rango P10–P90 acierta ", pct(v$cobertura_calibrada, 0), " de las veces")),
+          tags$li(tags$b(paste0("El rango probable acierta ", pct(v$cobertura_calibrada, 0), " de las veces")),
                   "(objetivo: 80%), medido en temporadas que no se usaron para calibrarlo.",
                   "Sin calibrar acertaba", paste0(pct(v$cobertura_sin_calibrar, 0), ".")),
           tags$li(tags$b("No anticipa quiebres de mercado."),
                   "La caída del precio de la cereza en China en la temporada 2025–26 quedó fuera de los rangos:",
-                  "en esa combinación el rango es menos confiable. Cada estimación muestra el error típico de su fruta y mercado.")))
+                  "en esa combinación el rango es menos confiable. Cada estimación muestra el error típico de su fruta y mercado."),
+          tags$li(tags$b("Se compara con el FOB declarado, no con el liquidado."),
+                  "En las frutas que se venden mayormente en consignación (cereza, arándano, uva, ciruela, palta),",
+                  "lo declarado al embarque es provisorio y se mueve menos que el valor final: acertarle a lo",
+                  "declarado no garantiza acertarle a lo que se liquidó.")))
     })
 
     output$por_plazo <- renderTable({
@@ -78,11 +82,11 @@ mod_modelo_server <- function(id, obj) {
       req(v)
       d <- v$cerca
       lim <- c(0, max(c(d$fob_kg, d$p50)) * 1.05)
-      grafico_base(titulo_y = "Estimado (US$/kg)", titulo_x = "Real (US$/kg)", leyenda = FALSE) |>
+      grafico_base(titulo_y = "Estimado (US$/kg)", titulo_x = "Publicado (US$/kg)", leyenda = FALSE) |>
         highcharter::hc_xAxis(min = 0, max = lim[2]) |>
         highcharter::hc_yAxis(min = 0, max = lim[2]) |>
         highcharter::hc_tooltip(shared = FALSE, headerFormat = "",
-                                pointFormat = "{point.nombre}<br/>Real: US$ {point.x:,.2f} · Estimado: US$ {point.y:,.2f}") |>
+                                pointFormat = "{point.nombre}<br/>Publicado: US$ {point.x:,.2f} · Estimado: US$ {point.y:,.2f}") |>
         highcharter::hc_add_series(type = "scatter", name = "Estimaciones", color = color_alfa(PALETA[1], 0.7),
                                    marker = list(radius = 4, symbol = "circle", lineColor = "#ffffff", lineWidth = 1),
                                    data = puntos(x = d$fob_kg, y = d$p50,

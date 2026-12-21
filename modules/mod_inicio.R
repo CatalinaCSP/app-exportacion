@@ -17,6 +17,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
                                        ns("ir"), jsonlite::toJSON(especie, auto_unbox = TRUE))
   v <- obj$validacion
   desde <- lubridate::year(min(hist$mes))
+  firme <- pct_firme_reciente(hist)
 
   # Cifras que respaldan el servicio
   cifra <- function(valor, texto, detalle = NULL) {
@@ -27,9 +28,12 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
     cifra(length(unique(hist$especie)), "especies de fruta fresca"),
     cifra(length(setdiff(unique(hist$mercado), "Otros")), "mercados de destino"),
     # Cifras de la validación realista (R/validacion.R): las mismas de la pestaña Modelo
+    # El error se muestra junto al de la regla simple (precio del año anterior), para
+    # que se vea cuánto aporta el modelo y no parezca una cifra de precisión absoluta
     if (!is.null(v)) cifra(paste0("±", fmt_num(v$error_adelante, 0), "%"), "error típico del precio de referencia",
-                           paste("medido en", fmt_num(v$n, 0), "estimaciones contra lo que realmente ocurrió")),
-    if (!is.null(v)) cifra(paste(round(v$cobertura_calibrada / 10), "de 10"), "precios reales dentro del rango estimado",
+                           paste0("suponer el precio del año anterior: ±", fmt_num(v$error_adelante_anio_anterior, 0),
+                                  "% · medido en ", fmt_num(v$n, 0), " estimaciones frente a lo que Aduanas publicó después")),
+    if (!is.null(v)) cifra(paste(round(v$cobertura_calibrada / 10), "de 10"), "precios publicados dentro del rango probable",
                            "en temporadas que el modelo no conocía"))
 
   # Panorama: una tarjeta por fruta, con su mercado principal
@@ -62,6 +66,9 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           if (sin_f) "—" else tagList(span(class = "unidad", "US$"), fmt_num(r$p50), span(class = "unidad", "/kg"))),
       delta,
       div(class = "fruta-grafico", sparkline_svg(h, f, col, r$mes)),
+      if (en_consignacion(r$especie, firme)) div(
+        class = "fruta-nota", title = texto_consignacion(r$especie, firme),
+        paste0("FOB declarado provisorio · ", fmt_num(100 * firme[[r$especie]], 0), "% a firme")),
       div(class = "fruta-pie",
           if (!sin_f) span(paste0("Rango ", fmt_num(r$p10), "–", fmt_num(r$p90))),
           span(class = "fruta-ver", "Ver detalle →")))
@@ -79,8 +86,8 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       tags$h1("Del huerto chileno", tags$br(), span(class = "texto-degradado", "a cada mercado del mundo")),
       tags$p(class = "hero-texto",
              "Compartimos con nuestros productores y clientes el precio FOB de referencia de cada fruta,",
-             "por mercado y mes, con un rango probable para planificar la temporada. Basado en datos de",
-             "Aduanas desde ", paste0(desde, ","), "y validado contra lo que realmente ocurrió."),
+             "por mercado y mes, con un rango probable para planificar la temporada. Basado en el FOB",
+             "declarado en Aduanas desde", paste0(desde, ","), "y comparado con lo que Aduanas publicó después."),
       div(class = "hero-botones",
           boton_contacto("Contáctanos", "boton boton-naranja"),
           tags$a(class = "boton boton-blanco", href = "#", onclick = ir(""), "Ver precios de la temporada →")),
@@ -92,14 +99,15 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           div(class = "seccion-etiqueta", "Panorama de la temporada"),
           tags$h2("Precio de referencia por fruta"),
           tags$p(class = "seccion-texto",
-                 "Precio FOB de referencia para el primer mes de temporada sin datos observados, en el mercado principal de cada fruta,",
+                 "Precio FOB declarado de referencia para el primer mes de temporada sin datos observados, en el mercado principal de cada fruta,",
                  "con su rango probable y la comparación con el mismo mes del año anterior.",
                  "Haz clic en una fruta para ver el detalle.")),
       div(class = "grilla-frutas", tarjetas),
       tags$p(class = "nota nota-centro",
-             paste0("Datos de Aduanas hasta ", fmt_mes(max(hist$mes)), ". Línea continua: precio observado; ",
-                    "punteada y banda: referencia y rango P10–P90. Son estimaciones de referencia, no garantizan un precio ",
-                    "y no anticipan quiebres bruscos de mercado."))),
+             paste0("Datos de Aduanas hasta ", fmt_mes(max(hist$mes)), ". Línea continua: precio FOB declarado; ",
+                    "punteada y banda: referencia y rango probable (8 de cada 10 casos). En las frutas marcadas como ",
+                    "provisorias casi todo se vende en consignación y el valor final puede ser bastante distinto. ",
+                    "Son estimaciones de referencia, no garantizan un precio y no anticipan quiebres bruscos de mercado."))),
 
     # Servicios
     div(class = "seccion-inicio",
@@ -108,11 +116,12 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           tags$h2("Información para planificar cada temporada")),
       div(class = "grilla-servicios",
         servicio(svg('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),
-                 "Tu liquidación frente al mercado",
-                 "Compara lo que recibiste por especie y mercado con el precio de referencia de Chile, mes a mes."),
+                 "Referencia para conversar tu liquidación",
+                 paste("Compara el FOB de tu liquidación con el FOB declarado de Chile por especie, mercado y mes.",
+                       "Lo que recibes es ese FOB menos comisión, embalaje, frío y materiales.")),
         servicio(svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h3M8 17h6"/>'),
-                 "Datos al día",
-                 "Los precios se actualizan con cada publicación de Aduanas, sin esperar al cierre de la temporada."),
+                 "Actualización mensual",
+                 "Los precios se actualizan con cada publicación de Aduanas, que llega con unos 2 meses de atraso."),
         servicio(svg('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
                  "Mercados y especies",
                  "Revisa la historia de precios y volúmenes de cada fruta en Estados Unidos, China, Europa y los demás destinos."))),

@@ -84,6 +84,7 @@ pie <- function(hist, obj) {
     div(class = "pie-marca", logo_marca(20),
         tags$span(tags$b(MARCA$nombre), " · Exportadora de fruta fresca"),
         if (!is.na(MARCA$sitio)) tags$a(href = MARCA$sitio, target = "_blank", rel = "noopener", "· Visita nuestro sitio"),
+        if (isTRUE(MARCA$demostracion)) tags$span(class = "pie-demo", paste0("· ", MARCA$nombre, " es una marca de demostración")),
         tags$span(class = "pie-credito", "Hecho por", logo_inference(18), tags$b("Inference"))),
     div(paste0(
       "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl), dólar observado del Banco Central de Chile. ",
@@ -134,9 +135,9 @@ construir_ui <- function(e) {
   tabPanel("Acerca de",
     div(class = "panel-grafico", style = "max-width: 900px;",
       tags$h4("Qué estima este dashboard"),
-      tags$p("El precio FOB promedio (US$ por kilo neto) de cada especie de fruta fresca exportada desde",
+      tags$p("El precio FOB promedio declarado (US$ por kilo neto) de cada especie de fruta fresca exportada desde",
              "Chile, por mercado de destino y mes. El FOB se calcula como valor FOB total dividido por kilos",
-             "netos declarados en los Documentos Únicos de Salida (DUS) de Aduanas."),
+             "netos declarados en los Documentos Únicos de Salida (DUS) de Aduanas, al momento del embarque."),
       tags$h4("Fuentes"),
       tags$ul(
         tags$li(tags$b("Aduanas (datos.gob.cl):"), "registros de exportación con FOB y kilos por código",
@@ -146,15 +147,23 @@ construir_ui <- function(e) {
         tags$li(tags$b("Banco Central de Chile:"), "dólar observado (API BDE; respaldo: mindicador.cl).")),
       tags$h4("Cuidado al interpretar"),
       tags$ul(
-        tags$li("Mucha fruta se exporta en consignación: el FOB declarado al embarcar es provisorio y puede",
-                "ajustarse después. La columna «% a firme» de la tabla histórica indica qué parte del volumen se",
-                "vendió con precio cerrado."),
+        tags$li(tags$b("El FOB declarado no es el precio liquidado."),
+                "Casi toda la cereza, el arándano, la uva, la ciruela, el durazno, la palta y los cítricos se exportan",
+                "en consignación: el FOB que se declara al embarcar es una estimación del exportador, y el valor final",
+                "llega meses después con el Informe de Variación de Valor (IVV), que esta app no usa. Comparado con el",
+                "valor final que registra el Banco Central, entre 2015 y 2026 la diferencia por temporada fue en promedio",
+                "de ±30% en cereza, ±18–20% en uva, ciruela y palta, ±7% en arándano y ±5–9% en manzana, pera y kiwi,",
+                "en cualquier dirección (en la cereza 2024–25, el valor final quedó 13% bajo lo declarado). La columna",
+                "«% a firme» de la tabla histórica indica qué parte del volumen se vendió con precio cerrado."),
+        tags$li(tags$b("El FOB no es el retorno al productor."),
+                "Lo que recibe el productor es el FOB menos la comisión de la exportadora, el embalaje, el frío y los",
+                "materiales. Para comparar con una liquidación, usa la línea FOB de la liquidación."),
         tags$li("Es un precio de referencia, no un pronóstico garantizado: más allá del mes siguiente el",
                 "modelo solo rinde parecido a suponer el precio del año anterior, por eso desde ahí la",
                 "estimación promedia ambos. No anticipa quiebres bruscos de mercado.",
-                "La pestaña Modelo muestra cuánto se equivocó en pruebas con datos reales."),
+                "La pestaña Modelo muestra cuánto se equivocó en pruebas frente a lo que Aduanas publicó después."),
         tags$li("Es un promedio por especie: no distingue variedad, calibre ni calidad."),
-        tags$li("El rango P10–P90 refleja la variación histórica; no anticipa shocks nuevos",
+        tags$li("El rango probable (8 de cada 10 casos en las pruebas) refleja la variación histórica; no anticipa shocks nuevos",
                 "(aranceles, problemas sanitarios, fletes)."))
     ))
   )
