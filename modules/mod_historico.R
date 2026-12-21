@@ -13,10 +13,10 @@ mod_historico_ui <- function(id, hist) {
                     value = c(max(anios[1], anios[2] - 5), anios[2]), sep = "", step = 1, width = "260px")),
     fluidRow(
       column(7, div(class = "panel-grafico",
-                    tags$h4("Precio FOB mensual (US$/kg)"),
+                    tags$h4("Precio FOB declarado mensual (US$/kg)"),
                     highcharter::highchartOutput(ns("precio"), height = "360px"))),
       column(5, div(class = "panel-grafico",
-                    tags$h4("Perfil de temporada: precio promedio por mes (US$/kg)"),
+                    tags$h4("Perfil de temporada: precio FOB declarado promedio por mes (US$/kg)"),
                     highcharter::highchartOutput(ns("temporada"), height = "360px")))
     ),
     div(class = "panel-grafico",

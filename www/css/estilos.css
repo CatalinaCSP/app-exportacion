@@ -342,6 +342,8 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .sparkline { width: 100%; height: auto; display: block; }
 .fruta-pie { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: var(--texto-2); border-top: 1px solid var(--linea); padding-top: 10px; margin-top: 4px; }
 .fruta-ver { color: var(--acento); font-weight: 700; margin-left: auto; }
+/* FOB provisorio (especies mayormente en consignación) */
+.fruta-nota { font-size: 0.74rem; color: #8a5a12; background: #fdf3e2; border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
 
 /* Servicios */
 .grilla-servicios { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
@@ -366,6 +368,7 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .pie-marca a { color: var(--acento); text-decoration: none; }
 /* Crédito de quien hizo el dashboard, a la derecha (abajo en pantallas angostas) */
 .pie-marca { flex-wrap: wrap; }
+.pie-demo { color: var(--texto-2); font-size: 0.85em; }
 .pie-credito { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--texto-2); }
 .pie-credito b { color: #1e1b4b; font-weight: 700; }
 

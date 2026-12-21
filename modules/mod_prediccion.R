@@ -24,8 +24,8 @@ mod_prediccion_ui <- function(id, hist, obj) {
       uiOutput(ns("tarjetas")),
       div(class = "panel-grafico",
           tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
-          tags$p(class = "nota", "Línea continua: precio FOB observado. Línea punteada y banda:",
-                 "pronóstico de los próximos meses de temporada (mediana y rango P10–P90).",
+          tags$p(class = "nota", "Línea continua: precio FOB declarado en Aduanas. Línea punteada y banda:",
+                 "pronóstico de los próximos meses de temporada (valor central y rango probable, 8 de cada 10 casos).",
                  "Rombo: el mes seleccionado. El tamaño de cada punto indica el volumen del mes."),
           highcharter::highchartOutput(ns("grafico"), height = "400px")),
       div(class = "panel-grafico",
@@ -56,6 +56,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
     por_combo <- split(hist, paste(hist$especie, hist$mercado, sep = "|"))
     historia_de <- function(e, m) por_combo[[paste(e, m, sep = "|")]]
     p12_tab <- precios_anio_anterior(hist)
+    firme <- pct_firme_reciente(hist)
 
     # Mercado vigente. Al cambiar la especie se fija aquí mismo el nuevo mercado,
     # sin esperar a que el navegador devuelva el selector actualizado: así el gráfico
@@ -164,6 +165,8 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       }
       # Avisos de confiabilidad, según la validación realista (pestaña Modelo)
       avisos <- list()
+      if (en_consignacion(input$especie, firme)) avisos <- c(avisos, list(tags$span(
+        tags$b(paste0(input$especie, ":")), texto_consignacion(input$especie, firme))))
       err <- error_tipico(obj$validacion, input$especie, mercado_sel())
       if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(
         "En las pruebas, el error típico para", tags$b(tolower(input$especie), "a", mercado_sel()),
@@ -192,22 +195,22 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       pos <- if (p$p90 > p$p10) (p$p50 - p$p10) / (p$p90 - p$p10) * 100 else 50
       barra <- div(class = "rango",
                    div(class = "rango-barra", div(class = "rango-p50", style = sprintf("left: %.1f%%", pos))),
-                   div(class = "rango-etiquetas", tags$span("P10"), tags$span("mediana"), tags$span("P90")))
+                   div(class = "rango-etiquetas", tags$span("bajo"), tags$span("valor central"), tags$span("alto")))
       variacion <- if (is.na(var12)) "sin dato" else tags$span(
         class = paste("delta", if (var12 >= 0) "sube" else "baja"),
         tags$span(class = "flecha", `aria-hidden` = "true", if (var12 >= 0) "▲" else "▼"),
         paste0(if (var12 >= 0) "+" else "−", fmt_num(abs(var12), 1), "%"))
       div(class = "fila-tarjetas",
-          tarjeta("Precio FOB estimado", tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
+          tarjeta("Precio FOB estimado (declarado)", tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
                   paste(p$especie, "·", p$mercado, "·", fmt_mes(p$mes)), clase = "tarjeta-principal",
                   icono = icono_especie(p$especie, "icono-tarjeta")),
-          tarjeta("Rango probable (P10–P90)",
+          tarjeta("Rango probable",
                   tagList(unidad("US$"), paste(fmt_num(p$p10), "–", fmt_num(p$p90))),
                   if (error_alto(p$especie, p$mercado)) {
                     "Rango más incierto: este mercado ha tenido cambios bruscos"
                   } else if (!is.null(obj$validacion)) {
                     paste("En las pruebas,", round(obj$validacion$cobertura_calibrada / 10),
-                          "de cada 10 precios reales cayeron en el rango")
+                          "de cada 10 precios publicados cayeron en el rango")
                   } else "Rango probable del precio", extra = barra),
           tarjeta("Frente al mismo mes del año anterior", variacion,
                   if (length(p12)) paste("año anterior: US$", fmt_num(p12), "/kg") else "no hubo envíos ese mes"))
@@ -215,7 +218,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
 
     output$titulo_grafico <- renderUI({
       tagList(icono_especie(input$especie),
-              paste("Precio FOB de", tolower(input$especie), "a", mercado_sel(), "(US$/kg)"))
+              paste("Precio FOB declarado de", tolower(input$especie), "a", mercado_sel(), "(US$/kg)"))
     })
 
     # El gráfico se dibuja una sola vez, vacío, con cinco series de id fijo:
@@ -227,16 +230,16 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
         highcharter::hc_add_series(id = "obs", name = "Observado", type = "line", data = list(), lineWidth = 2,
                                    marker = list(enabled = TRUE, symbol = "circle"),
                                    tooltip = list(pointFormat = fila("Observado: US$ {point.y:,.2f}/kg · {point.t}"))) |>
-        highcharter::hc_add_series(id = "banda", name = "Rango P10–P90", type = "arearange", data = list(),
+        highcharter::hc_add_series(id = "banda", name = "Rango probable", type = "arearange", data = list(),
                                    lineWidth = 0, marker = list(enabled = FALSE), enableMouseTracking = FALSE) |>
-        highcharter::hc_add_series(id = "pron", name = "Pronóstico (mediana)", type = "line", data = list(),
+        highcharter::hc_add_series(id = "pron", name = "Pronóstico (valor central)", type = "line", data = list(),
                                    lineWidth = 2, dashStyle = "ShortDot",
                                    marker = list(enabled = TRUE, symbol = "circle", fillColor = "#ffffff", lineWidth = 2),
                                    tooltip = list(pointFormat = fila("Pronóstico: US$ {point.y:,.2f}/kg · {point.t}"))) |>
         highcharter::hc_add_series(id = "mes", name = "Mes seleccionado", type = "scatter", data = list(),
                                    color = COLOR_TEXTO, zIndex = 5,
                                    marker = list(symbol = "diamond", radius = 7, lineColor = "#ffffff", lineWidth = 2),
-                                   tooltip = list(pointFormat = fila("Mes seleccionado: US$ {point.y:,.2f}/kg · P10–P90: {point.rango}"))) |>
+                                   tooltip = list(pointFormat = fila("Mes seleccionado: US$ {point.y:,.2f}/kg · rango probable: {point.rango}"))) |>
         highcharter::hc_add_series(id = "rango", name = "Rango del mes", type = "errorbar", data = list(),
                                    linkedTo = "mes", color = COLOR_TEXTO, stemWidth = 1.5, whiskerLength = 10,
                                    zIndex = 4, enableMouseTracking = FALSE) |>
@@ -262,7 +265,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
         fmt_num(h$kilos / 1000, 0), " t",
         ifelse(is.na(h$pct_firme), "", paste0(" · ", fmt_num(h$pct_firme * 100, 0), "% a firme"))))
       texto_f <- if (hay_f) ifelse(is.na(fc$p50), NA, paste0(
-        "P10–P90: ", fmt_num(fc$p10), "–", fmt_num(fc$p90),
+        "Rango probable: ", fmt_num(fc$p10), "–", fmt_num(fc$p90),
         " · ", fmt_num(fc$kilos / 1000, 0), " t supuestas")) else character(0)
       actualizar_series("grafico", session, list(
         list(id = "obs", color = col,
