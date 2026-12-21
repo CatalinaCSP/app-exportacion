@@ -8,7 +8,7 @@ context: |
   Proyecto: dashboard Shiny (R) que estima el precio FOB de exportación (US$/kg) de la
   fruta fresca chilena por especie, mercado de destino y mes, con rango P10–P90.
 
-  Stack: R 4.x, shiny + bslib + plotly + DT; dplyr, lubridate; ranger (random forest
+  Stack: R 4.6, shiny + bslib + highcharter + DT; dplyr, lubridate; ranger (random forest
   de regresión por cuantiles); httr/jsonlite para descargas. Sin base de datos: los
   datos viven en archivos (data/raw, data/processed, models/modelo.rds).
 

@@ -27,6 +27,10 @@ La pestaña SHALL mostrar el precio FOB mensual por mercado, el perfil de tempor
 - **WHEN** el usuario pasa el mouse por un punto del precio mensual
 - **THEN** ve el precio y las toneladas exportadas ese mes
 
+#### Scenario: Formato chileno y leyenda
+- **WHEN** el usuario pasa el mouse por un mes de cualquiera de los tres gráficos
+- **THEN** ve en un solo recuadro el valor de cada mercado elegido, con coma decimal y punto de miles, y la leyenda muestra solo los mercados elegidos que tienen datos
+
 ### Requirement: Tabla descargable
 La pestaña SHALL mostrar una tabla con mes, mercado, FOB US$/kg, toneladas, FOB en miles de US$ y % a firme, del más reciente al más antiguo, descargable en CSV y Excel. La descarga SHALL incluir todas las filas filtradas, no solo la página visible, en un archivo con el nombre de la especie.
 

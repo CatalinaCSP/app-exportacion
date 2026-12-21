@@ -38,6 +38,10 @@ La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pron
 - **WHEN** se grafica un mes observado o pronosticado
 - **THEN** el tamaño del punto es proporcional (en una misma escala) a la raíz del volumen del mes, y al pasar el mouse se ven las toneladas y el % a firme (o las toneladas supuestas en el pronóstico)
 
+#### Scenario: Formato chileno
+- **WHEN** el usuario pasa el mouse por un punto o lee los ejes del gráfico
+- **THEN** los precios se muestran con coma decimal y punto de miles (p. ej. «US$ 1,17/kg»), los meses en español, y la marca del mes seleccionado indica su rango P10–P90
+
 ### Requirement: Escenario coherente con el pronóstico
 El escenario de un mes futuro SHALL estimarse con la historia observada más los meses ya pronosticados antes de él, de modo que coincida con el pronóstico de temporada de ese mes.
 
