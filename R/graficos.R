@@ -181,8 +181,3 @@ fmt_mes <- function(x) {
   m <- c("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
   paste(m[lubridate::month(x)], lubridate::year(x))
 }
-# Mes abreviado con punto, p. ej. "abr. 2026"
-fmt_mes_punto <- function(x) {
-  m <- c("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-  paste0(m[lubridate::month(x)], ". ", lubridate::year(x))
-}
