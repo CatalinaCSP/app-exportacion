@@ -22,7 +22,7 @@ plazo_desde_hoy <- function(h) {
 }
 
 # Modelo ajustado con todos los datos de `dk`, sin validación interna (más rápido)
-entrenar_simple <- function(dk, vars = VARIABLES_BASE, num_trees = 300, frac = LIMPIEZA$frac_relevante) {
+entrenar_simple <- function(dk, vars = VARIABLES_BASE, num_trees = NUM_ARBOLES, frac = LIMPIEZA$frac_relevante) {
   v <- calcular_variables(dk, frac)
   niveles <- list(especie = sort(unique(dk$especie)), mercado = sort(unique(dk$mercado)))
   imputacion <- list(tc = stats::median(dk$tc, na.rm = TRUE))
@@ -66,7 +66,7 @@ simular_ajuste_en <- function(dk, o, par = AJUSTE_BCCH) {
 # Las dos reglas simples usan también el valor final conocido en cada origen.
 # Desde jul 2017 (unos 56 orígenes, ~9 min): con menos temporadas el rango quedaba
 # calibrado por un solo episodio (la caída de la cereza en 2024–26).
-validar_realista <- function(d, desde = as.Date("2017-07-01"), paso = 2, horizonte = 12, num_trees = 300) {
+validar_realista <- function(d, desde = as.Date("2017-07-01"), paso = 2, horizonte = 12, num_trees = NUM_ARBOLES) {
   if (!"fob_kg_final" %in% names(d)) d$fob_kg_final <- d$fob_kg
   origenes <- seq(desde, max(d$mes) %m-% months(1), by = paste(paso, "months"))
   res <- lapply(as.list(origenes), function(o) {

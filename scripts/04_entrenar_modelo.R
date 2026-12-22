@@ -19,7 +19,7 @@ bt <- validar_realista(d)
 obj$calibracion <- factores_rango(bt)
 obj$validacion  <- resumen_validacion(bt)
 
-saveRDS(obj, RUTAS$modelo)
+saveRDS(obj, RUTAS$modelo, compress = "xz")  # xz: ~14 MB en vez de ~23 con gzip; carga en ~1 s
 saveRDS(calcular_pronosticos(obj, d), RUTAS$pronosticos)
 
 message("Modelo entrenado con ", obj$n_obs, " observaciones (",
