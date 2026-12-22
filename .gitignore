@@ -10,3 +10,4 @@ data/raw/aduanas/*.zip
 data/raw/aduanas/*.txt
 
 logs/
+experimentos/resultados/
