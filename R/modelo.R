@@ -1,6 +1,6 @@
 # Modelo de precio FOB (US$/kg) ---------------------------------------------------
 # Random forest de regresión por cuantiles (ranger, quantreg = TRUE). Entrega una
-# estimación central (mediana) y un rango P10-P90.
+# estimación central (mediana suavizada, ver CUANTILES) y un rango P10-P90.
 #
 # Variables:
 #   especie, mercado, mes_num     estacionalidad y diferencias estructurales
@@ -12,7 +12,12 @@
 
 VARIABLES_BASE <- c("especie", "mercado", "mes_num", "precio_ultimo", "meses_desde_ultimo",
                     "precio_hace_12", "kilos_log", "tc")
-CUANTILES <- c(0.1, 0.5, 0.9)
+# Cuantiles que se piden al bosque. El valor central es el promedio de los cuantiles 40,
+# 50 y 60, no la mediana sola: la mediana de un bosque de cuantiles siempre es un precio
+# observado en el entrenamiento, y en ~5% de los pronósticos caía justo en el del mismo
+# mes del año anterior (la portada mostraba «= igual que»). Suavizado: 0,3%, con el
+# mismo error en la validación realista (dic-2026: 14,66% frente a 14,67%).
+CUANTILES <- c(0.1, 0.4, 0.5, 0.6, 0.9)
 
 meses_entre <- function(a, b) {
   (lubridate::year(b) - lubridate::year(a)) * 12 + lubridate::month(b) - lubridate::month(a)
@@ -80,7 +85,7 @@ ajustar_ranger <- function(datos, vars, num_trees) {
 predecir_cuantiles <- function(modelo, X, vars) {
   loadNamespace("ranger")  # registra predict.ranger aunque el modelo venga de readRDS()
   p <- predict(modelo, as.data.frame(X[, vars]), type = "quantiles", quantiles = CUANTILES)$predictions
-  data.frame(p10 = p[, 1], p50 = p[, 2], p90 = p[, 3])
+  data.frame(p10 = p[, 1], p50 = rowMeans(p[, 2:4, drop = FALSE]), p90 = p[, 5])
 }
 
 entrenar_modelo <- function(d, meses_prueba = 12, num_trees = 500,

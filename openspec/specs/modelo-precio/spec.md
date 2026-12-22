@@ -6,7 +6,7 @@ Estimar el precio FOB (US$/kg) de una especie-mercado-mes con mediana y rango P1
 ## Requirements
 
 ### Requirement: Estimación por cuantiles
-El modelo SHALL entregar para cada escenario los cuantiles P10, P50 y P90 del precio FOB/kg, usando especie, mercado, mes del año, último precio observado, meses desde ese precio, precio del mismo mes del año anterior, volumen del mes y dólar observado.
+El modelo SHALL entregar para cada escenario un rango P10–P90 y un valor central del precio FOB/kg, usando especie, mercado, mes del año, último precio observado, meses desde ese precio, precio del mismo mes del año anterior, volumen del mes y dólar observado. El valor central (P50) SHALL ser el promedio de los cuantiles 40, 50 y 60 del bosque, no la mediana sola, para que no repita un precio puntual del entrenamiento.
 
 #### Scenario: Cuantiles ordenados
 - **WHEN** se estima cualquier escenario válido
@@ -19,6 +19,10 @@ El modelo SHALL entregar para cada escenario los cuantiles P10, P50 y P90 del pr
 #### Scenario: Sin serie de dólar
 - **WHEN** el panel no tiene dólar observado en ningún mes
 - **THEN** el modelo se entrena sin esa variable
+
+#### Scenario: Valor central que no copia el año anterior
+- **WHEN** se calculan los pronósticos de temporada
+- **THEN** menos de 2% tiene un valor central exactamente igual al precio del mismo mes del año anterior
 
 ### Requirement: Más peso a meses con más volumen
 El entrenamiento SHALL ponderar cada observación según la raíz cuadrada de sus kilos.
