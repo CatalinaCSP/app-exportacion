@@ -1,0 +1,38 @@
+# Experimentos con el modelo
+
+Antes de cambiar el modelo (una variable nueva, otro valor central, otros parámetros), se
+prueba con la **validación realista** contra el modelo actual, y solo se incorpora si baja el
+error. Cada corrida tarda unos 25–30 minutos; se pueden correr dos en paralelo.
+
+```sh
+Rscript experimentos/validar.R base                                    # referencia: código actual
+Rscript experimentos/validar.R compA experimentos/variable_competencia_ue.R
+Rscript experimentos/comparar.R base compA
+```
+
+- `validar.R` guarda el resultado crudo en `experimentos/resultados/` (no va a git).
+- Una variante es un script que, cargado después de `R/`, redefine funciones o
+  `VARIABLES_BASE`. Ejemplo: [variable_competencia_ue.R](variable_competencia_ue.R).
+  Si la variable usa datos externos, en cada origen solo debe ver lo publicado hasta esa fecha
+  (ahí se hace envolviendo `simular_ajuste_en`).
+- La referencia hay que volver a correrla si cambiaron los datos o el código: compara siempre
+  dos corridas con el mismo `dataset.rds`.
+
+Criterio: se incorpora si baja el error total (la columna `error`) sin empeorar la cobertura
+(~80%). Diferencias de ±0,1 punto son ruido.
+
+## Resultados (dic-2026, datos hasta 2026-10)
+
+| Prueba | Error | Resultado |
+|---|---|---|
+| Modelo actual (23 mercados, valor central suavizado) | 14,7% (año anterior: 16,3%; cobertura 81%) | referencia |
+| Valor central = promedio de cuantiles 40/50/60 | igual que la mediana | **incorporado** (ya no copia el precio del año anterior) |
+| Mercados por país (23) en vez de regiones (11) | 14,0% → 14,7% | **incorporado** (misma ventaja sobre el año anterior) |
+| Días al Año Nuevo Chino | cereza 24,0% → 24,2% | descartado |
+| Volumen supuesto: tendencia o último año en vez de mediana de 3 años | 14,1% vs 14,0% | descartado |
+| Volumen de la competencia en la UE (Eurostat, m-12) | 14,66% → 14,69%; Europa 13,8% → 13,9% | descartado |
+| Ídem + crecimiento de la competencia | 14,66% → 14,60%; Europa 13,8% → 13,9% | descartado |
+| 300 árboles en vez de 500, guardado con xz | la validación usa los mismos 300 | **incorporado** (modelo de 52 a 14 MB, carga en ~1 s) |
+
+Pendientes posibles: competencia en EE.UU. (API del Census, pide una clave gratuita);
+datos semanales (se decidió no hacerlos en la etapa 5 de la auditoría).

@@ -44,6 +44,35 @@ No significa actualizar paquetes de R ni hacer `git pull`, salvo que se pida.
 Aduanas publica cada mes con unos 2 meses de atraso: lo normal es que haya datos nuevos una
 vez al mes. Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
 
+## Cambios al modelo
+
+- Todo cambio al modelo se prueba primero con la validación realista contra una corrida de
+  referencia con el mismo dataset (procedimiento en `experimentos/README.md`; ~30 min por
+  corrida, en segundo plano). Se incorpora solo si baja el error total sin empeorar la
+  cobertura (~80%); ±0,1 punto es ruido. Si no mejora, anotarlo en la tabla de
+  `experimentos/README.md` y en «Probado y descartado» del README.
+- Referencia actual (dic-2026): error 14,7%, regla del año anterior 16,3%, cobertura 81%.
+- Ya probado y descartado, no repetir sin una idea nueva: Año Nuevo Chino, volumen supuesto
+  con tendencia o último año, volumen de la competencia UE (Eurostat) como variable.
+- Contexto clave: el FOB de los DUS es provisorio (la fruta va en consignación). El modelo
+  entrena con el valor final del Banco Central en kiwi, manzana, pera y palta, y con lo
+  declarado en el resto (`AJUSTE_BCCH`); el error siempre se mide contra el valor final.
+- Si cambia el modelo: `actualizar_todo.R --forzar`, `tests/test_app.R`, y preguntar antes
+  del commit de `models/`.
+
+## OpenSpec
+
+Cada cambio de comportamiento va como cambio de OpenSpec (`openspec/changes/<nombre>`, en
+español, con SHALL/MUST), se valida con `openspec validate <nombre>` y, ya implementado, se
+archiva con `openspec archive -y <nombre>`; las specs vigentes están en `openspec/specs/`.
+Un requisito MODIFIED debe repetir todos sus escenarios, no solo los que cambian.
+Cambios solo de documentación o experimentos descartados no necesitan cambio de OpenSpec.
+
+## Pendiente
+
+Ver «Pendiente» al final del README (competencia en EE.UU. con clave del Census, ODEPA
+manual, Docker sin probar).
+
 ## Git
 
 Los cambios van en una rama nueva y se suben a GitHub; la usuaria hace el merge del PR en
@@ -55,3 +84,10 @@ haya meses nuevos de Aduanas: preguntar también.
 
 Antes de cada commit y cada push, comprobar la rama con `git branch --show-current`: la usuaria
 puede cambiarla desde Positron entre un mensaje y otro. Nunca hacer commit ni push en `main`.
+
+Cada rama sale de `main` actualizado (`git pull` antes): no apilar PRs. Si una rama depende
+de otra, esperar a que la usuaria haga el merge de la primera, porque aprueba los PRs seguidos
+y uno apilado se fusiona en la rama base y no en `main`.
+
+Al publicar, `scripts/publicar_shinyapps.R` sube una lista fija de archivos: si se agrega un
+archivo de datos que la app lee, sumarlo a esa lista y comprobarlo en la app en línea.

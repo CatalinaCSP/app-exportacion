@@ -48,8 +48,7 @@ Para programarlo, conviene correrlo varias veces en el mes (si no hay datos nuev
 ```sh
 # Windows (Programador de tareas): días 5, 15 y 25 a las 07:00
 schtasks /Create /TN "Actualizar precios fruta" /SC MONTHLY /D 5,15,25 /ST 07:00 ^
-  /TR "cmd /c cd /d C:
-utapp-exportacion && Rscript scriptsctualizar_todo.R"
+  /TR "cmd /c cd /d C:\ruta\app-exportacion && Rscript scripts\actualizar_todo.R"
 
 # Linux (crontab -e)
 0 7 5,15,25 * * cd /ruta/app-exportacion && Rscript scripts/actualizar_todo.R
@@ -136,12 +135,18 @@ anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
 pruebas se calibra el rango P10–P90 para que contenga ~80% de los
 valores finales. Los resultados se ven en la pestaña **Modelo**.
 
+Desempeño actual (dic-2026, datos hasta 2026-10): error 14,7% contra el valor final, frente a
+16,3% de la regla «precio del año anterior»; el rango P10–P90 contiene 81% de los valores
+finales. Lo más difícil: cereza (24%), uva (19%), palta (18%) y el mercado Argentina.
+
 Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
 Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
 FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
 tampoco mejoró. Tampoco mejoró usar como variable el volumen que importa la Unión Europea
 desde los competidores (Eurostat) un año antes, solo o junto con su crecimiento: el error total
 quedó igual (14,7% → 14,6–14,7%) y el de Europa subió (13,8% → 13,9%).
+Cómo probar un cambio al modelo, y la tabla completa de lo probado:
+[experimentos/README.md](experimentos/README.md).
 
 Qué estimaciones se muestran (`VISIBLE` en [R/config.R](R/config.R)):
 
@@ -161,7 +166,7 @@ app-exportacion/
 ├── app.R                    # Dashboard (UI + server)
 ├── R/                       # Funciones (Shiny las carga automáticamente)
 │   ├── config.R             #   especies, códigos arancelarios, mercados, rutas
-│   ├── fuente_*.R           #   lectura de cada fuente
+│   ├── fuente_*.R           #   lectura de cada fuente (Aduanas, ODEPA, dólar, Banco Central, Eurostat)
 │   ├── dataset.R            #   panel mensual especie x mercado
 │   ├── modelo.R             #   entrenamiento y pronóstico
 │   ├── validacion.R         #   validación realista y calibración del rango
@@ -171,11 +176,13 @@ app-exportacion/
 ├── modules/                 # Módulos Shiny: inicio, estimación, histórico, modelo
 ├── scripts/                 # 00 instalar · 01 Aduanas · 02 dólar · 03 dataset · 04 modelo
 │                            #   actualizar_todo.R (mensual) · publicar_shinyapps.R
-├── data/raw/                # Datos crudos (aduanas, odepa, bcch)
+├── data/raw/                # Datos crudos (aduanas, odepa, bcch, eurostat)
 ├── data/processed/          # Agregados, dataset.rds
 ├── models/                  # modelo.rds, pronosticos.rds (pronósticos de temporada precalculados)
 ├── www/css/                 # Estilos
 ├── tests/test_app.R         # Prueba de humo de los módulos
+├── experimentos/            # Cómo probar cambios al modelo y lo ya probado
+├── openspec/                # Especificación de cada parte (specs/) e historial de cambios
 ├── renv.lock                # Versiones exactas de R y paquetes
 └── Dockerfile               # Imagen para publicar en un servidor propio
 ```
@@ -189,3 +196,10 @@ app-exportacion/
   `scripts/03_construir_dataset.R` lista los países que quedaron en "Otros".
 - **Precio en consignación:** parte de la fruta se declara con un FOB provisorio. La columna
   `pct_firme` del dataset indica qué fracción del volumen se vendió a firme.
+
+## Pendiente
+
+- **Competencia en EE.UU.:** la API de comercio del Census pide una clave gratuita
+  (api.census.gov/data/key_signup.html). Con ella se podría sumar un panel como el de la UE.
+- **ODEPA:** sigue siendo carga manual (`data/raw/odepa/`).
+- **Docker:** el `Dockerfile` no se ha probado en un servidor real.

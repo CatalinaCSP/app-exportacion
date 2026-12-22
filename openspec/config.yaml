@@ -12,9 +12,29 @@ context: |
   de regresión por cuantiles); httr/jsonlite para descargas. Sin base de datos: los
   datos viven en archivos (data/raw, data/processed, models/modelo.rds).
 
-  Flujo: scripts/01 Aduanas -> 02 dólar -> 03 dataset -> 04 modelo
-  (scripts/actualizar_todo.R los corre en orden). La app (app.R) solo lee dataset.rds
-  y modelo.rds; nunca descarga ni entrena.
+  Flujo: scripts/01 Aduanas -> 02 dólar, exportaciones del Banco Central y Eurostat
+  -> 03 dataset -> 04 modelo (scripts/actualizar_todo.R los corre en orden). La app
+  (app.R) solo lee archivos (dataset.rds, modelo.rds, pronosticos.rds, el CSV de
+  Eurostat); nunca descarga ni entrena. Publicada en shinyapps.io con
+  scripts/publicar_shinyapps.R, que sube una lista fija de archivos.
+
+  Fuentes: Aduanas (DUS, FOB declarado; base del modelo), Banco Central (dólar y valor
+  final de las exportaciones de fruta, con IVV), Eurostat Comext DS-045409 (importaciones
+  de la UE por origen; solo para el panel de competencia), ODEPA (manual).
+
+  Hechos de dominio que condicionan los cambios:
+  - El FOB declarado es provisorio (la fruta va casi toda en consignación). El modelo
+    entrena con el valor final en kiwi, manzana, pera y palta y con el declarado en el
+    resto (AJUSTE_BCCH); el error y el rango se miden siempre contra el valor final.
+  - 23 mercados: países con al menos 5% del volumen de su región, el resto en
+    «<Región> (otros)» (MERCADOS y REGION_MERCADO en R/config.R).
+  - Meses con menos de 5% del volumen del mes peak no se estiman; rango «muy incierto»
+    si P90/P10 > 4 (VISIBLE en R/config.R).
+
+  Desempeño de referencia (validación realista, dic-2026): error 14,7% contra el valor
+  final, regla «año anterior» 16,3%, cobertura P10–P90 81%. Ya probado y descartado: Año
+  Nuevo Chino, volumen supuesto con tendencia, volumen de la competencia UE como variable
+  (detalle en experimentos/README.md).
 
   Convenciones:
   - Código, comentarios, mensajes y UI en español.
@@ -27,6 +47,6 @@ rules:
   proposal:
     - Indicar si el cambio obliga a re-descargar datos o re-entrenar el modelo.
   design:
-    - Si cambia el modelo, decir cómo se comparará contra las métricas actuales (MAPE ponderado y cobertura P10–P90).
+    - Si cambia el modelo, decir cómo se comparará contra las métricas actuales (MAPE ponderado y cobertura P10–P90), con experimentos/validar.R y experimentos/comparar.R contra una referencia con el mismo dataset.
   tasks:
     - Incluir una tarea final que corra Rscript tests/test_app.R.
