@@ -155,6 +155,9 @@ js <- list(id = list("a", "b"), size = list(2, 3), value = list("1" = 10, "5" = 
                             b = list(category = list(index = list(p = 0, q = 1, r = 2)))))
 lj <- leer_jsonstat(js)
 stopifnot(identical(lj$a, c("x", "y")), identical(lj$b, c("q", "r")), identical(lj$valor, c(10, 20)))
+# La publicación sube el archivo de Eurostat (la primera vez faltó y la app publicada
+# mostraba el panel de competencia sin datos)
+stopifnot(any(grepl(ruta_eurostat(), readLines("scripts/publicar_shinyapps.R", encoding = "UTF-8"), fixed = TRUE)))
 cat("eurostat ok:", nrow(imp), "filas hasta", fmt_mes(max(imp$mes)), "· arándano:", paste(oa, collapse = " "), "\n")
 
 testServer(mod_historico_server, args = list(hist = hist, imp = imp), {

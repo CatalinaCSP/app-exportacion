@@ -9,7 +9,8 @@
 #
 # En shinyapps.io los archivos del servidor no se guardan entre reinicios: los datos
 # nuevos se suben volviendo a publicar. Solo se envía lo que la app necesita (unos
-# 20 MB): ni los datos crudos ni los scripts de descarga.
+# 15 MB): ni los datos crudos (salvo Eurostat, que el Histórico lee directo) ni los
+# scripts de descarga.
 
 nombre_app <- Sys.getenv("NOMBRE_APP", "precios-exportacion-fruta")
 
@@ -20,7 +21,8 @@ archivos <- c(
   list.files("www", recursive = TRUE, full.names = TRUE),
   "data/processed/dataset.rds",
   "models/modelo.rds",
-  "models/pronosticos.rds"
+  "models/pronosticos.rds",
+  "data/raw/eurostat/importaciones_ue.csv"  # competencia en la UE (pestaña Histórico)
 )
 faltan <- archivos[!file.exists(archivos)]
 if (length(faltan)) stop("Faltan archivos (corre antes scripts/actualizar_todo.R): ", paste(faltan, collapse = ", "))
