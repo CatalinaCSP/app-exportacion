@@ -26,12 +26,21 @@ mod_historico_ui <- function(id, hist) {
         tags$h4("Volumen exportado (toneladas por mes)"),
         highcharter::highchartOutput(ns("volumen"), height = "300px")),
     div(class = "panel-grafico",
+        tags$h4("Competencia en la Unión Europea"),
+        tags$p(class = "nota", "Lo que la Unión Europea importa cada mes desde Chile y sus principales competidores",
+               "de fuera de la UE (Eurostat). El precio es el valor de aduana en la frontera de la UE, en euros por kilo:",
+               "sirve para comparar orígenes entre sí, no con el FOB chileno en dólares. No incluye al Reino Unido."),
+        uiOutput(ns("nota_competencia")),
+        fluidRow(
+          column(6, tags$h5("Toneladas por origen"), highcharter::highchartOutput(ns("comp_volumen"), height = "320px")),
+          column(6, tags$h5("Precio por origen (€/kg)"), highcharter::highchartOutput(ns("comp_precio"), height = "320px")))),
+    div(class = "panel-grafico",
         tags$h4("Datos mensuales"),
         DT::DTOutput(ns("tabla")))
   )
 }
 
-mod_historico_server <- function(id, hist) {
+mod_historico_server <- function(id, hist, imp = NULL) {
   moduleServer(id, function(input, output, session) {
     # Mercados de cada especie ordenados por volumen, armados una vez por sesión
     mercados_de <- lapply(split(hist, hist$especie), function(d)
@@ -170,6 +179,60 @@ mod_historico_server <- function(id, hist) {
         puntos(x = ms(dm$mes), y = dm$kilos / 1000)
       })
     }, priority = 10)
+
+    # Competencia en la UE (Eurostat): orígenes principales de la especie más Chile, en
+    # los años elegidos. Se redibuja entero al cambiar la especie o los años (son pocos datos).
+    competencia <- reactive({
+      req(input$especie, input$anios)
+      if (is.null(imp)) return(NULL)
+      o <- origenes_principales(imp, input$especie)
+      x <- imp[imp$especie == input$especie & imp$origen %in% o &
+                 lubridate::year(imp$mes) >= input$anios[1] & lubridate::year(imp$mes) <= input$anios[2], ]
+      if (nrow(x) == 0) return(NULL)
+      x$orden <- match(x$origen, o)
+      x[order(x$orden, x$mes), ]
+    })
+    color_origen <- function(origenes) {
+      otros <- PALETA[c(1, 2, 4, 5, 7, 8, 3)]
+      k <- cumsum(origenes != "CL")
+      ifelse(origenes == "CL", COLOR_ACENTO, otros[(k - 1) %% length(otros) + 1])
+    }
+
+    output$nota_competencia <- renderUI({
+      if (is.null(imp)) return(tags$p(class = "nota", "Sin datos de Eurostat todavía (se bajan con scripts/actualizar_todo.R)."))
+      if (identical(input$especie, "Cereza")) tags$p(class = "nota",
+        "La cereza chilena casi no va a Europa: su competencia está en China (Nueva Zelanda, Australia y Argentina), que Eurostat no cubre.")
+    })
+
+    grafico_competencia <- function(tipo) {
+      x <- competencia()
+      hc <- grafico_base(titulo_y = if (tipo == "volumen") "toneladas" else "€/kg", x_fecha = TRUE)
+      if (is.null(x)) return(hc)
+      if (tipo == "volumen") hc <- highcharter::hc_plotOptions(hc, column = list(
+        stacking = "normal", borderColor = "#ffffff", borderWidth = 1, pointPadding = 0, groupPadding = 0.08))
+      origenes <- unique(x$origen)
+      cols <- color_origen(origenes)
+      for (i in seq_along(origenes)) {
+        xi <- x[x$origen == origenes[i], ]
+        if (tipo == "volumen") {
+          hc <- highcharter::hc_add_series(hc, name = xi$nombre[1], type = "column", color = cols[i],
+                                           data = puntos(x = ms(xi$mes), y = xi$toneladas),
+                                           tooltip = list(pointFormat = "{series.name}: {point.y:,.0f} t<br/>"))
+        } else {
+          # Precio solo en meses con al menos 20 t (como en el panel de Aduanas)
+          xi <- completar_meses(data.frame(mes = xi$mes, fob_kg = ifelse(xi$toneladas >= 20, xi$valor_eur / (xi$toneladas * 1000), NA),
+                                           kilos = xi$toneladas * 1000))
+          hc <- highcharter::hc_add_series(hc, name = origenes_nombre(x, origenes[i]), type = "line", color = cols[i],
+                                           lineWidth = if (origenes[i] == "CL") 3 else 2, marker = list(enabled = FALSE),
+                                           data = puntos(x = ms(xi$mes), y = xi$fob_kg),
+                                           tooltip = list(pointFormat = "{series.name}: € {point.y:,.2f}/kg<br/>"))
+        }
+      }
+      hc
+    }
+    origenes_nombre <- function(x, o) x$nombre[match(o, x$origen)]
+    output$comp_volumen <- highcharter::renderHighchart(grafico_competencia("volumen"))
+    output$comp_precio  <- highcharter::renderHighchart(grafico_competencia("precio"))
 
     output$tabla <- DT::renderDT({
       d <- datos() |>

@@ -94,6 +94,7 @@ Copia `.Renviron.example` como `.Renviron` y completa:
 | **ODEPA** | Complemento para meses que Aduanas aún no publica | Manual: copiar cifras a `data/raw/odepa/` con el formato de `PLANTILLA_odepa.csv` |
 | **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
 | **Banco Central** | Exportaciones de fruta por producto, Balanza de pagos (valor final, con IVV) | Automático: [R/fuente_bcch_exportaciones.R](R/fuente_bcch_exportaciones.R) |
+| **Eurostat** (Comext DS-045409) | Importaciones de la UE por país de origen (toneladas y euros), para ver la competencia en el Histórico. Sin clave; el modelo no la usa | Automático: [R/fuente_eurostat.R](R/fuente_eurostat.R) |
 
 Notas sobre el valor final: en fruta, el FOB de los DUS es el que estima el exportador al
 embarcar (casi todo va en consignación); el valor final llega meses después con el Informe de
@@ -138,7 +139,7 @@ valores finales. Los resultados se ven en la pestaña **Modelo**.
 Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
 Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
 FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
-tampoco mejoró. Fuente posible para la competencia: Eurostat Comext (DS-045409), sin clave.
+tampoco mejoró.
 
 Qué estimaciones se muestran (`VISIBLE` en [R/config.R](R/config.R)):
 
