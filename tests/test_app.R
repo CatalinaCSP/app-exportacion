@@ -264,6 +264,13 @@ stopifnot(nrow(mz) > 0, all(meses_entre(max(hist$mes), mz$mes) >= MEZCLA$desde_m
           !any(pronosticos$mezcla[meses_entre(max(hist$mes), pronosticos$mes) < MEZCLA$desde_meses]))
 ref <- p12_tab$p12[match(paste(mz$especie, mz$mercado, mz$mes), paste(p12_tab$especie, p12_tab$mercado, p12_tab$mes))]
 stopifnot(isTRUE(all.equal(mz$p50, (mz$p50_modelo + ref) / 2)), all(mz$p10 <= mz$p50 & mz$p50 <= mz$p90))
+# Valor central suavizado (promedio de los cuantiles 40-60): casi nunca copia el precio
+# del mismo mes del año anterior (con la mediana sola pasaba en ~5% de los pronósticos)
+p12v <- precios_anio_anterior(hist)
+iv <- match(paste(pronosticos$especie, pronosticos$mercado, pronosticos$mes), paste(p12v$especie, p12v$mercado, p12v$mes))
+igual <- mean(abs(pronosticos$p50 - p12v$p12[iv]) < 1e-9, na.rm = TRUE)
+stopifnot(identical(CUANTILES, c(0.1, 0.4, 0.5, 0.6, 0.9)), igual < 0.02)
+cat(sprintf("valor central ok: %.1f%% de los pronósticos igual al año anterior\n", 100 * igual))
 cat("mezcla ok:", nrow(mz), "de", nrow(pronosticos), "pronósticos mezclados con el año anterior
 ")
 

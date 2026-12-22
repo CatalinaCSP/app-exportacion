@@ -118,7 +118,9 @@ con 84 campos y coma decimal. Las posiciones de las columnas usadas están en
 
 ## Modelo
 
-Random forest de regresión por cuantiles (`ranger`), que entrega mediana y rango P10–P90.
+Random forest de regresión por cuantiles (`ranger`), que entrega un valor central y un rango P10–P90.
+El valor central es el promedio de los cuantiles 40, 50 y 60: la mediana sola siempre es un
+precio ya observado y a veces copiaba justo el del año anterior.
 Variables: especie, mercado, mes del año, último precio observado, meses desde ese precio,
 precio del mismo mes del año anterior, volumen típico del mes y dólar observado.
 
@@ -132,6 +134,11 @@ anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
 [R/config.R](R/config.R)); entre cuatro alternativas probadas fue la de menor error. Con esas
 pruebas se calibra el rango P10–P90 para que contenga ~80% de los
 valores finales. Los resultados se ven en la pestaña **Modelo**.
+
+Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
+Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
+FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
+tampoco mejoró. Fuente posible para la competencia: Eurostat Comext (DS-045409), sin clave.
 
 Qué estimaciones se muestran (`VISIBLE` en [R/config.R](R/config.R)):
 
