@@ -19,6 +19,12 @@ VARIABLES_BASE <- c("especie", "mercado", "mes_num", "precio_ultimo", "meses_des
 # mismo error en la validación realista (dic-2026: 14,66% frente a 14,67%).
 CUANTILES <- c(0.1, 0.4, 0.5, 0.6, 0.9)
 
+# Árboles del bosque: los mismos en el modelo final y en la validación realista, así las
+# cifras de error y cobertura que muestra el dashboard son las del modelo publicado.
+# Con 500, models/modelo.rds pesaba 51 MB (23 mercados); con 300 y compresión xz, ~14 MB.
+# El valor central cambió en promedio 0,4% al pasar de 500 a 300 (dic-2026).
+NUM_ARBOLES <- 300
+
 meses_entre <- function(a, b) {
   (lubridate::year(b) - lubridate::year(a)) * 12 + lubridate::month(b) - lubridate::month(a)
 }
@@ -88,7 +94,7 @@ predecir_cuantiles <- function(modelo, X, vars) {
   data.frame(p10 = p[, 1], p50 = rowMeans(p[, 2:4, drop = FALSE]), p90 = p[, 5])
 }
 
-entrenar_modelo <- function(d, meses_prueba = 12, num_trees = 500,
+entrenar_modelo <- function(d, meses_prueba = 12, num_trees = NUM_ARBOLES,
                             frac = LIMPIEZA$frac_relevante, ajustar_final = TRUE) {
   d <- calcular_variables(d, frac)
   vars <- VARIABLES_BASE
