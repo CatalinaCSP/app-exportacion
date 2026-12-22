@@ -35,7 +35,7 @@ mod_historico_server <- function(id, hist) {
   moduleServer(id, function(input, output, session) {
     # Mercados de cada especie ordenados por volumen, armados una vez por sesión
     mercados_de <- lapply(split(hist, hist$especie), function(d)
-      names(sort(tapply(d$kilos, d$mercado, sum), decreasing = TRUE)))
+      ordenar_mercados(tapply(d$kilos, d$mercado, sum)))
 
     # Mercados vigentes. Al cambiar la especie se fijan aquí mismo, sin esperar a que el
     # navegador devuelva el selector: los gráficos saltan directo a la selección nueva.
@@ -57,8 +57,9 @@ mod_historico_server <- function(id, hist) {
     })
 
     # Los tres gráficos se dibujan una sola vez, con una serie fija por mercado (id
-    # "s1", "s2"... en el orden de COLORES_MERCADO, así cada mercado conserva su color).
-    # Al cambiar los filtros solo se actualizan datos y visibilidad vía highchartProxy.
+    # "s1", "s2"... en el orden de COLORES_MERCADO). Al cambiar los filtros solo se
+    # actualizan datos, visibilidad y color vía highchartProxy; el color sigue el orden de
+    # los mercados elegidos (color_seleccion()), igual en los tres gráficos.
     mercados <- names(COLORES_MERCADO)
     ids <- paste0("s", seq_along(mercados))
     meses_temp <- c(7:12, 1:6)  # temporada julio-junio, como se ordena la fruta chilena
@@ -103,7 +104,8 @@ mod_historico_server <- function(id, hist) {
       actualizar_series(id, session, lapply(seq_along(mercados), function(i) {
         d <- datos_de(mercados[i])
         hay <- any(!is.na(vapply(d, function(p) as.numeric(p$y), numeric(1))))  # algún precio o volumen
-        list(id = ids[i], data = d, visible = hay, showInLegend = hay)
+        list(id = ids[i], data = d, visible = hay, showInLegend = hay,
+             color = color_seleccion(mercados[i], mercados_sel()))
       }))
     }
     fila_tooltip <- function(texto) paste0('<span style="color:{point.color}">\u25CF</span> {series.name}: ', texto, "<br/>")

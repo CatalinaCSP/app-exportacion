@@ -147,6 +147,11 @@ construir_ui <- function(e) {
              "ciruela y arándano aprende de lo declarado, porque su diferencia con el valor final cambia mucho de un",
              "año a otro y, en pruebas desde 2019, así se equivocaba menos; pero su rango probable se calibra",
              "contra el valor final, y por eso es más ancho. En todas, el error y el rango se miden contra el valor final."),
+      tags$p(tags$b("Mercados:"), "los países que reciben al menos 5% del volumen de su región van por separado",
+             "(Países Bajos, Reino Unido, España, Alemania e Italia; India, Taiwán, Corea del Sur y Japón; Brasil,",
+             "Colombia, Ecuador, México y Argentina). El resto de cada región se agrupa en «Europa (otros)», «Asia",
+             "(otros)» y «Latinoamérica (otros)». Hong Kong va con China: recibe menos de 1% de lo que va a China,",
+             "a un precio parecido."),
       tags$h4("Fuentes"),
       tags$ul(
         tags$li(tags$b("Aduanas (datos.gob.cl):"), "registros de exportación con FOB y kilos por código",

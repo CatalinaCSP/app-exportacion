@@ -25,7 +25,8 @@ logo_inference <- function(tam = 20) {
      </svg>', tam, tam))
 }
 
-# Para cada especie, su mercado principal (el de más volumen en los últimos 36 meses,
+# Para cada especie, su mercado principal (el de más volumen en los últimos 36 meses sin
+# contar los grupos «(otros)»,
 # el mismo que la pestaña Estimación elige por defecto) y el mes de más volumen de la
 # temporada en curso o la siguiente (mes_destacado()), comparado con el precio de ese
 # mismo mes del año anterior. `incierto`: el rango se muestra como «muy incierto».
@@ -33,7 +34,7 @@ panorama_frutas <- function(hist, pronosticos) {
   ultimo <- max(hist$mes)
   recientes <- hist[hist$mes > ultimo %m-% months(36), ]
   vol <- stats::aggregate(kilos ~ especie + mercado, recientes, sum)
-  vol <- vol[order(vol$especie, -vol$kilos), ]
+  vol <- vol[order(vol$especie, es_grupo(vol$mercado), -vol$kilos), ]  # grupos «(otros)» al final
   principal <- vol[!duplicated(vol$especie), c("especie", "mercado")]
   filas <- lapply(seq_len(nrow(principal)), function(i) {
     e <- principal$especie[i]; m <- principal$mercado[i]
