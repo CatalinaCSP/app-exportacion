@@ -49,7 +49,8 @@ vez al mes. Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --fo
 - Todo cambio al modelo se prueba primero con la validación realista contra una corrida de
   referencia con el mismo dataset (procedimiento en `experimentos/README.md`; ~30 min por
   corrida, en segundo plano). Se incorpora solo si baja el error total sin empeorar la
-  cobertura (~80%); ±0,1 punto es ruido. Si no mejora, anotarlo en la tabla de
+  cobertura (~80%); ±0,1 punto es ruido. Los resultados no están en git: `comparar.R` avisa si
+  falta la referencia o quedó desactualizada y dice qué correr; hacerlo antes de comparar. Si no mejora, anotarlo en la tabla de
   `experimentos/README.md` y en «Probado y descartado» del README.
 - Referencia actual (dic-2026): error 14,7%, regla del año anterior 16,3%, cobertura 81%.
 - Ya probado y descartado, no repetir sin una idea nueva: Año Nuevo Chino, volumen supuesto
