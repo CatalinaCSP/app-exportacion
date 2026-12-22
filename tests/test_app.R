@@ -160,6 +160,15 @@ stopifnot(identical(lj$a, c("x", "y")), identical(lj$b, c("q", "r")), identical(
 stopifnot(any(grepl(ruta_eurostat(), readLines("scripts/publicar_shinyapps.R", encoding = "UTF-8"), fixed = TRUE)))
 cat("eurostat ok:", nrow(imp), "filas hasta", fmt_mes(max(imp$mes)), "· arándano:", paste(oa, collapse = " "), "\n")
 
+# Experimentos: cada validación guardada lleva la huella del dataset y del código del
+# modelo, para que comparar.R detecte si la referencia quedó desactualizada
+tmp <- tempfile(); ruta_bt <- guardar_validacion(data.frame(x = 1), "prueba", carpeta = tmp)
+hb <- attr(readRDS(ruta_bt), "huella")
+stopifnot(!is.na(hb$dataset), !is.na(hb$codigo), identical(hb[c("dataset", "codigo")], huella_validacion()[c("dataset", "codigo")]))
+stopifnot(any(grepl('guardar_validacion(bt, "base")', readLines("scripts/04_entrenar_modelo.R", encoding = "UTF-8"), fixed = TRUE)))
+unlink(tmp, recursive = TRUE)
+cat("huella de validación ok\n")
+
 testServer(mod_historico_server, args = list(hist = hist, imp = imp), {
   session$setInputs(especie = "Cereza", mercados = c("China", "Estados Unidos"), anios = c(2015, 2030))
   invisible(output$precio); invisible(output$temporada); invisible(output$volumen); invisible(output$tabla)

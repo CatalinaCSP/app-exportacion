@@ -18,6 +18,8 @@ message("Validación realista (entrena desde varios orígenes del pasado)...")
 bt <- validar_realista(d)
 obj$calibracion <- factores_rango(bt)
 obj$validacion  <- resumen_validacion(bt)
+# Referencia para experimentos/comparar.R (no va a git): así queda al día en cada reentrenamiento
+guardar_validacion(bt, "base")
 
 saveRDS(obj, RUTAS$modelo, compress = "xz")  # xz: ~14 MB en vez de ~23 con gzip; carga en ~1 s
 saveRDS(calcular_pronosticos(obj, d), RUTAS$pronosticos)

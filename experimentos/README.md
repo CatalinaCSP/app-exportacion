@@ -15,8 +15,15 @@ Rscript experimentos/comparar.R base compA
   `VARIABLES_BASE`. Ejemplo: [variable_competencia_ue.R](variable_competencia_ue.R).
   Si la variable usa datos externos, en cada origen solo debe ver lo publicado hasta esa fecha
   (ahí se hace envolviendo `simular_ajuste_en`).
-- La referencia hay que volver a correrla si cambiaron los datos o el código: compara siempre
-  dos corridas con el mismo `dataset.rds`.
+- Los resultados no van a git (pesan y dependen de los datos). Cada uno guarda una **huella**:
+  el `dataset.rds` y los archivos del modelo (`ARCHIVOS_MODELO` en
+  [R/validacion.R](../R/validacion.R)) con que se calculó. `comparar.R` se detiene y dice qué
+  comando correr si falta un resultado o si su huella no coincide con los datos y el código
+  actuales (en otro equipo, después de una actualización con datos nuevos o de un cambio en
+  el modelo).
+- La referencia `base` se renueva sola cada vez que se reentrena el modelo
+  (`scripts/04_entrenar_modelo.R` la guarda). Si falta, `validar.R base` o
+  `actualizar_todo.R --forzar` la vuelven a crear.
 
 Criterio: se incorpora si baja el error total (la columna `error`) sin empeorar la cobertura
 (~80%). Diferencias de ±0,1 punto son ruido.
