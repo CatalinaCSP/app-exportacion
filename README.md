@@ -139,7 +139,9 @@ valores finales. Los resultados se ven en la pestaña **Modelo**.
 Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
 Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
 FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
-tampoco mejoró.
+tampoco mejoró. Tampoco mejoró usar como variable el volumen que importa la Unión Europea
+desde los competidores (Eurostat) un año antes, solo o junto con su crecimiento: el error total
+quedó igual (14,7% → 14,6–14,7%) y el de Europa subió (13,8% → 13,9%).
 
 Qué estimaciones se muestran (`VISIBLE` en [R/config.R](R/config.R)):
 
