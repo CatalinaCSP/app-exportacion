@@ -142,7 +142,22 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
   cat("meses sin estimación ok:", fmt_mes(mg$mes[1]), "y", fmt_mes(as.Date("2027-07-01")), "\n")
 })
 
-testServer(mod_historico_server, args = list(hist = hist), {
+# Competencia en la UE (Eurostat): orígenes de fuera de la UE, Chile siempre entre los
+# mostrados, Namibia ("NA") leída como país y no como dato faltante
+imp <- leer_importaciones_ue()
+stopifnot(!is.null(imp), nrow(imp) > 1000, !anyNA(imp$origen), "NA" %in% imp$origen,
+          !any(imp$origen %in% EUROSTAT_NO_ORIGEN), setequal(unique(imp$especie), names(EUROSTAT_PRODUCTOS)))
+oa <- origenes_principales(imp, "Arándano")
+stopifnot("CL" %in% oa, "PE" %in% oa, length(oa) <= 6)
+# leer_jsonstat: posición plana con el último dim variando más rápido
+js <- list(id = list("a", "b"), size = list(2, 3), value = list("1" = 10, "5" = 20),
+           dimension = list(a = list(category = list(index = list(x = 0, y = 1))),
+                            b = list(category = list(index = list(p = 0, q = 1, r = 2)))))
+lj <- leer_jsonstat(js)
+stopifnot(identical(lj$a, c("x", "y")), identical(lj$b, c("q", "r")), identical(lj$valor, c(10, 20)))
+cat("eurostat ok:", nrow(imp), "filas hasta", fmt_mes(max(imp$mes)), "· arándano:", paste(oa, collapse = " "), "\n")
+
+testServer(mod_historico_server, args = list(hist = hist, imp = imp), {
   session$setInputs(especie = "Cereza", mercados = c("China", "Estados Unidos"), anios = c(2015, 2030))
   invisible(output$precio); invisible(output$temporada); invisible(output$volumen); invisible(output$tabla)
   session$setInputs(precio_listo = 1, temporada_listo = 1, volumen_listo = 1)
@@ -165,7 +180,15 @@ testServer(mod_historico_server, args = list(hist = hist), {
   session$setInputs(tipo_precio = "ajustado")
   stopifnot(isTRUE(all.equal(filtrados()$fob_kg, filtrados()$fob_kg_final)),
             !isTRUE(all.equal(filtrados()$fob_kg, filtrados()$fob_kg_declarado)))
-  cat("histórico ok (proxy en precio, temporada y volumen)\n")
+  # Competencia: un gráfico de toneladas y uno de precio, con Chile en el color de la marca
+  session$setInputs(especie = "Arándano", anios = c(2022, 2030))
+  cp <- competencia()
+  stopifnot(!is.null(cp), "CL" %in% cp$origen, all(lubridate::year(cp$mes) >= 2022))
+  hv <- output$comp_volumen; hp <- output$comp_precio
+  stopifnot(grepl("Chile", hv, fixed = TRUE), grepl("Perú", hp, fixed = TRUE), grepl(COLOR_ACENTO, hv, fixed = TRUE))
+  session$setInputs(especie = "Cereza")
+  stopifnot(grepl("China", as.character(output$nota_competencia$html)))
+  cat("histórico ok (proxy en precio, temporada y volumen; competencia en la UE)\n")
 })
 
 testServer(mod_modelo_server, args = list(obj = obj), {

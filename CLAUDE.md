@@ -50,7 +50,8 @@ Los cambios van en una rama nueva y se suben a GitHub; la usuaria hace el merge 
 `main`. Los datos procesados y los modelos (`data/processed/`, `models/`) están en git:
 después de una actualización con datos nuevos aparecen modificados; preguntar antes de
 hacer commit de ellos. El dólar (`data/raw/bcch/`, `data/processed/tipo_cambio_mensual.csv`)
-cambia en cada actualización aunque no haya meses nuevos de Aduanas: preguntar también.
+y la competencia de Eurostat (`data/raw/eurostat/`) cambian en cada actualización aunque no
+haya meses nuevos de Aduanas: preguntar también.
 
 Antes de cada commit y cada push, comprobar la rama con `git branch --show-current`: la usuaria
 puede cambiarla desde Positron entre un mensaje y otro. Nunca hacer commit ni push en `main`.

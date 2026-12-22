@@ -18,7 +18,7 @@ for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) {
 estado_app <- new.env()
 
 fechas_archivos <- function() {
-  paste(file.mtime(c(RUTAS$dataset, RUTAS$modelo, RUTAS$pronosticos)), collapse = "|")
+  paste(file.mtime(c(RUTAS$dataset, RUTAS$modelo, RUTAS$pronosticos, ruta_eurostat())), collapse = "|")
 }
 
 cargar_estado <- function() {
@@ -34,7 +34,9 @@ cargar_estado <- function() {
     # todas las sesiones, así cambiar la selección no recalcula nada.
     pronosticos <- cargar_pronosticos(obj, hist, horizonte = 15)
     precalentar(hist, obj)
-    list(hist = hist, obj = obj, pronosticos = pronosticos)
+    # Importaciones de la UE por origen (competencia, solo para el Histórico; puede faltar)
+    imp <- tryCatch(leer_importaciones_ue(), error = function(e) NULL)
+    list(hist = hist, obj = obj, pronosticos = pronosticos, imp = imp)
   }, error = function(e) {
     message("No se pudieron cargar los datos: ", conditionMessage(e))
     NULL
@@ -87,7 +89,7 @@ pie <- function(hist, obj) {
         if (isTRUE(MARCA$demostracion)) tags$span(class = "pie-demo", paste0("· ", MARCA$nombre, " es una marca de demostración")),
         tags$span(class = "pie-credito", "Hecho por", logo_inference(18), tags$b("Inference"))),
     div(paste0(
-      "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl); Banco Central de Chile (exportaciones de la Balanza de pagos y dólar observado). ",
+      "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl); Banco Central de Chile (exportaciones de la Balanza de pagos y dólar observado); Eurostat (importaciones de la UE). ",
       "Datos hasta ", fmt_mes(max(hist$mes)), ". Modelo entrenado el ",
       format(obj$entrenado, "%d-%m-%Y"), ".")))
 }
@@ -159,7 +161,10 @@ construir_ui <- function(e) {
         tags$li(tags$b("ODEPA:"), "complemento opcional para meses aún no publicados por Aduanas",
                 "(ver data/raw/odepa/PLANTILLA_odepa.csv)."),
         tags$li(tags$b("Banco Central de Chile:"), "exportaciones de fruta por producto de la Balanza de pagos",
-                "(valor final, para el ajuste) y dólar observado (API BDE; respaldo del dólar: mindicador.cl).")),
+                "(valor final, para el ajuste) y dólar observado (API BDE; respaldo del dólar: mindicador.cl)."),
+        tags$li(tags$b("Eurostat (Comext):"), "importaciones mensuales de la Unión Europea por país de origen,",
+                "para ver la competencia de Chile en Europa (pestaña Histórico). Valor de aduana en euros; no incluye",
+                "al Reino Unido. El modelo no la usa.")),
       tags$h4("Cuidado al interpretar"),
       tags$ul(
         tags$li(tags$b("El FOB declarado no es el precio liquidado; por eso se ajusta."),
@@ -199,7 +204,7 @@ server <- function(input, output, session) {
   if (is.null(e)) return(invisible())
   mod_inicio_server("inicio")
   mod_prediccion_server("pred", e$hist, e$obj, e$pronosticos)
-  mod_historico_server("hist", e$hist)
+  mod_historico_server("hist", e$hist, e$imp)
   mod_modelo_server("modelo", e$obj)
 }
 
