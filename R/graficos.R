@@ -16,17 +16,15 @@ COLOR_MARCA  <- "#14361f"
 COLOR_ACENTO <- "#2e7d32"
 COLOR_FONDO  <- "#faf7f0"
 
-COLORES_MERCADO <- c(
-  "Estados Unidos" = PALETA[1],
-  "China"          = PALETA[2],
-  "Europa"         = PALETA[3],
-  "Asia (otros)"   = PALETA[4],
-  "Latinoamérica"  = PALETA[5],
-  "Canadá"         = PALETA[6],
-  "Medio Oriente y África" = PALETA[7],
-  "Oceanía"        = PALETA[8],
-  "Otros"          = COLOR_OTROS
-)
+COLORES_MERCADO <- c(setNames(rep_len(PALETA, length(MERCADOS)), names(MERCADOS)), "Otros" = COLOR_OTROS)
+
+# Con más de 20 mercados no alcanza un color fijo por mercado: en el Histórico el color
+# sigue el orden de los mercados elegidos (el 1.º azul, el 2.º naranja...), así los que
+# se comparan nunca comparten color. "Otros" siempre gris.
+color_seleccion <- function(mercado, seleccion) {
+  i <- match(mercado, seleccion)
+  ifelse(mercado == "Otros", COLOR_OTROS, ifelse(is.na(i), COLOR_OTROS, PALETA[(i - 1) %% length(PALETA) + 1]))
+}
 
 # Identidad de cada fruta: color e ícono ------------------------------------------
 # El color se usa cuando el gráfico muestra UNA especie-mercado (pestaña Estimación);

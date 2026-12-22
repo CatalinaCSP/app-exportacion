@@ -24,6 +24,19 @@ stopifnot(pct_otros < 0.005)
 cat(sprintf("cobertura ok: %d meses, %d especies, %.2f%% del volumen en «Otros»\n",
             length(meses_todos), length(unique(hist$especie)), 100 * pct_otros))
 
+# Mercados por país (etapa 4): países grandes por separado, Hong Kong con China, cada
+# mercado en una región, y el panel usa exactamente los mercados configurados
+stopifnot(identical(asignar_mercado(c("HONG KONG", "CHINA", "HOLANDA", "PAISES BAJOS", "COREA DEL SUR", "TAIWAN (FORMOSA",
+                                      "MEXICO", "PERU", "RUSIA", "TER.HOLAN.EN AM", "U.S.A.")),
+                    c("China", "China", "Países Bajos", "Países Bajos", "Corea del Sur", "Taiwán",
+                      "México", "Latinoamérica (otros)", "Europa (otros)", "Latinoamérica (otros)", "Estados Unidos")),
+          all(names(REGION_MERCADO) %in% names(MERCADOS)), region_de("Brasil") == "Latinoamérica",
+          region_de("Canadá") == "Canadá", all(unique(hist$mercado) %in% names(COLORES_MERCADO)))
+# Colores del Histórico según el orden de selección: distintos entre los elegidos
+cs <- color_seleccion(c("Brasil", "Países Bajos", "Otros", "Japón"), c("Países Bajos", "Brasil", "Japón"))
+stopifnot(identical(cs, c(PALETA[2], PALETA[1], COLOR_OTROS, PALETA[3])))
+cat("mercados ok:", length(unique(hist$mercado)), "mercados en el panel\n")
+
 # Ajuste con el Banco Central: valor final = declarado x factor, factor dentro del
 # tope, especies sin serie sin ajuste, el modelo aprende del valor final solo en
 # AJUSTE_BCCH$entrena_ajustado, y en un mes grande el FOB declarado de todos los
@@ -133,12 +146,14 @@ testServer(mod_historico_server, args = list(hist = hist), {
   session$setInputs(especie = "Cereza", mercados = c("China", "Estados Unidos"), anios = c(2015, 2030))
   invisible(output$precio); invisible(output$temporada); invisible(output$volumen); invisible(output$tabla)
   session$setInputs(precio_listo = 1, temporada_listo = 1, volumen_listo = 1)
-  session$setInputs(anios = c(2020, 2030), mercados = "Europa")
-  stopifnot(all(filtrados()$mercado == "Europa"))
+  session$setInputs(anios = c(2020, 2030), mercados = "Países Bajos")
+  stopifnot(all(filtrados()$mercado == "Países Bajos"))
   tr <- ultima("precio", length(COLORES_MERCADO))
-  stopifnot(identical(vapply(tr, `[[`, logical(1), "visible"), names(COLORES_MERCADO) == "Europa"))
+  stopifnot(identical(vapply(tr, `[[`, logical(1), "visible"), names(COLORES_MERCADO) == "Países Bajos"))
+  # El único mercado elegido toma el primer color
+  stopifnot(tr[[which(names(COLORES_MERCADO) == "Países Bajos")]]$color == PALETA[1])
   # Meses sin envíos entre temporadas: y = null, para que la línea se corte
-  eu <- tr[[which(names(COLORES_MERCADO) == "Europa")]]
+  eu <- tr[[which(names(COLORES_MERCADO) == "Países Bajos")]]
   stopifnot(grepl('"y":null', json(eu$data)) || !anyNA(vapply(eu$data, function(p) as.numeric(p$y), 1)))
   stopifnot(!is.null(ultima("temporada", length(COLORES_MERCADO))), !is.null(ultima("volumen", length(COLORES_MERCADO))))
   session$setInputs(mercados = character(0))
@@ -197,7 +212,9 @@ cat(sprintf("calibración ok: cereza China P10-P90 %.2f-%.2f -> %.2f-%.2f; error
 
 # Portada: una tarjeta por especie, en su mercado principal, con mini-gráfico
 pan <- panorama_frutas(hist, pronosticos)
-stopifnot(setequal(pan$especie, unique(hist$especie)), !anyNA(pan$mercado))
+stopifnot(setequal(pan$especie, unique(hist$especie)), !anyNA(pan$mercado), !any(es_grupo(pan$mercado)))
+stopifnot(identical(ordenar_mercados(c("Europa (otros)" = 9, "Brasil" = 5, "Otros" = 7, "Japón" = 6)),
+                    c("Japón", "Brasil", "Europa (otros)", "Otros")))
 ok_p <- !is.na(pan$p50)
 stopifnot(all(pan$p10[ok_p] <= pan$p50[ok_p] & pan$p50[ok_p] <= pan$p90[ok_p]))
 r <- pan[1, ]

@@ -173,7 +173,9 @@ app-exportacion/
 ## Ajustes frecuentes
 
 - **Agregar una especie:** nueva fila en `ESPECIES` ([R/config.R](R/config.R)) con su código arancelario.
-- **Reagrupar países:** editar `MERCADOS` en [R/config.R](R/config.R). `scripts/03_construir_dataset.R`
-  lista los países que quedaron en "Otros".
+- **Reagrupar países:** editar `MERCADOS` en [R/config.R](R/config.R) (y `REGION_MERCADO` si se
+  separa un país de su región); hay que re-entrenar. Hoy van solos los países con al menos 5% del
+  volumen de su región; Hong Kong va con China (menos de 1% de lo que va a China).
+  `scripts/03_construir_dataset.R` lista los países que quedaron en "Otros".
 - **Precio en consignación:** parte de la fruta se declara con un FOB provisorio. La columna
   `pct_firme` del dataset indica qué fracción del volumen se vendió a firme.

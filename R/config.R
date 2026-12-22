@@ -50,19 +50,34 @@ asignar_especie <- function(codigo_arancel) {
 # quedaron en "Otros" para que puedas ajustar esta lista.
 MERCADOS <- c(
   "Estados Unidos" = "^U\\.?S\\.?A|ESTADOS UNIDOS|PUERTO RICO",
+  # Hong Kong va con China: recibe menos de 1% de lo que va a China (cereza: <1.000 t
+  # por temporada desde 2018-19) y a un precio parecido; solo no tendría meses útiles.
   "China"          = "^CHINA|HONG KONG",
+  # Países grandes de cada región (5% o más del volumen de su región en 2023–2026),
+  # cada uno con su mercado; el resto de la región queda en «(otros)».
   # Algunas glosas vienen truncadas («PAISES BAJO», «TERRITORIOS FRANCESE»)
-  "Europa"         = paste0("PAISES BAJO|HOLANDA|REINO UNIDO|ALEMANIA|ESPANA|ITALIA|",
-                            "FRANCIA|BELGICA|SUECIA|DINAMARCA|NORUEGA|FINLANDIA|",
+  "Países Bajos"   = "PAISES BAJO|HOLANDA",
+  "Reino Unido"    = "REINO UNIDO",
+  "España"         = "ESPANA",
+  "Alemania"       = "ALEMANIA",
+  "Italia"         = "ITALIA",
+  "Europa (otros)" = paste0("FRANCIA|BELGICA|SUECIA|DINAMARCA|NORUEGA|FINLANDIA|",
                             "POLONIA|PORTUGAL|IRLANDA|GRECIA|RUSIA|SUIZA|LITUANIA|",
                             "LETONIA|ESTONIA|UCRANIA|AUSTRIA|CHECA|RUMANIA|MALTA|CHIPRE|",
                             "BULGARIA|ALBANIA|CROACIA|ESLOVENIA|ESLOVAQUIA|HUNGRIA|SERBIA|",
                             "ISLANDIA|LUXEMBURGO|MONTENEGRO|MACEDONIA|GEORGIA"),
-  "Asia (otros)"   = paste0("COREA|TAIWAN|JAPON|THAILANDIA|TAILANDIA|VIETNAM|INDIA|",
-                            "SINGAPUR|MALASIA|INDONESIA|FILIPINAS|BANGLADESH|CAMBODIA|",
-                            "SRI LANKA|PAKISTAN"),
-  "Latinoamérica"  = paste0("ARGENTINA|BRASIL|MEXICO|ECUADOR|PERU|COLOMBIA|BOLIVIA|",
-                            "PARAGUAY|URUGUAY|VENEZUELA|COSTA RICA|PANAMA|GUATEMALA|",
+  "India"          = "INDIA",
+  "Taiwán"         = "TAIWAN",
+  "Corea del Sur"  = "COREA",
+  "Japón"          = "JAPON",
+  "Asia (otros)"   = paste0("THAILANDIA|TAILANDIA|VIETNAM|SINGAPUR|MALASIA|INDONESIA|",
+                            "FILIPINAS|BANGLADESH|CAMBODIA|SRI LANKA|PAKISTAN"),
+  "Brasil"         = "BRASIL",
+  "Colombia"       = "COLOMBIA",
+  "Ecuador"        = "ECUADOR",
+  "México"         = "MEXICO",
+  "Argentina"      = "ARGENTINA",
+  "Latinoamérica (otros)" = paste0("PERU|BOLIVIA|PARAGUAY|URUGUAY|VENEZUELA|COSTA RICA|PANAMA|GUATEMALA|",
                             "DOMINICANA|EL SALVADOR|HONDURAS|NICARAGUA|CUBA|MARTINICA|",
                             "GUADELOUPE|GUADALUPE|TERR[A-Z.]* ?FRAN|TER[A-Z.]* ?HOLAN|ARUBA|CURAZAO|",
                             "TRINIDAD|JAMAICA|HAITI|BAHAMAS|BARBADOS|GUYANA|SURINAM|BELICE"),
@@ -73,6 +88,29 @@ MERCADOS <- c(
                                     "TUNEZ|SUDAN|SENEGAL|NIGERIA|ETIOPIA|SUDAFRICA|KENIA|GHANA|",
                                     "COSTA DE MARFIL|ANGOLA|MAURICIO")
 )
+
+# Región de cada mercado (para comparar con la agrupación anterior y ordenar listas)
+REGION_MERCADO <- c(
+  "Países Bajos" = "Europa", "Reino Unido" = "Europa", "España" = "Europa", "Alemania" = "Europa",
+  "Italia" = "Europa", "Europa (otros)" = "Europa",
+  "India" = "Asia (otros)", "Taiwán" = "Asia (otros)", "Corea del Sur" = "Asia (otros)",
+  "Japón" = "Asia (otros)", "Asia (otros)" = "Asia (otros)",
+  "Brasil" = "Latinoamérica", "Colombia" = "Latinoamérica", "Ecuador" = "Latinoamérica",
+  "México" = "Latinoamérica", "Argentina" = "Latinoamérica", "Latinoamérica (otros)" = "Latinoamérica"
+)
+# Mercados ordenados por volumen, con los grupos («Europa (otros)»... y "Otros") al final:
+# un grupo de países sueltos no sirve como mercado principal ni como primera opción.
+ordenar_mercados <- function(kilos_por_mercado) {
+  k <- kilos_por_mercado[order(-kilos_por_mercado)]
+  grupo <- es_grupo(names(k))
+  c(names(k)[!grupo], names(k)[grupo])
+}
+es_grupo <- function(mercado) grepl("\\(otros\\)$", mercado) | mercado == "Otros"
+
+region_de <- function(mercado) {
+  r <- unname(REGION_MERCADO[mercado])
+  ifelse(is.na(r), mercado, r)
+}
 
 asignar_mercado <- function(pais) {
   p <- toupper(iconv(pais, to = "ASCII//TRANSLIT"))

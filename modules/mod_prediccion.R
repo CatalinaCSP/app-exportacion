@@ -52,7 +52,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
     #   historia_de(e, m)       filas de una especie-mercado
     recientes <- hist[hist$mes > ultimo_mes %m-% months(36), ]
     mercados_de <- lapply(split(recientes, recientes$especie), function(d)
-      names(sort(tapply(d$kilos, d$mercado, sum), decreasing = TRUE)))
+      ordenar_mercados(tapply(d$kilos, d$mercado, sum)))
     por_combo <- split(hist, paste(hist$especie, hist$mercado, sep = "|"))
     historia_de <- function(e, m) por_combo[[paste(e, m, sep = "|")]]
     pronostico_de <- function(e, m) {
