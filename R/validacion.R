@@ -183,7 +183,15 @@ error_tipico <- function(validacion, especie_, mercado_, n_min = 8) {
 ARCHIVOS_MODELO <- c("R/config.R", "R/dataset.R", "R/modelo.R", "R/validacion.R")
 huella_validacion <- function() {
   md5 <- function(f) if (all(file.exists(f))) paste(unname(tools::md5sum(f)), collapse = "") else NA_character_
-  list(dataset = md5(RUTAS$dataset), codigo = md5(ARCHIVOS_MODELO), fecha = Sys.time())
+  # El código se compara sin los saltos de línea: git en Windows puede pasarlos de LF a CRLF
+  # al hacer checkout, y eso no cambia el modelo
+  md5_texto <- function(f) {
+    if (!all(file.exists(f))) return(NA_character_)
+    tmp <- tempfile(); on.exit(unlink(tmp))
+    writeLines(unlist(lapply(f, readLines, encoding = "UTF-8", warn = FALSE)), tmp, useBytes = TRUE)
+    unname(tools::md5sum(tmp))
+  }
+  list(dataset = md5(RUTAS$dataset), codigo = md5_texto(ARCHIVOS_MODELO), fecha = Sys.time())
 }
 
 # Guarda el resultado crudo de validar_realista() con su huella
