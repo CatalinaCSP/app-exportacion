@@ -112,8 +112,12 @@ region_de <- function(mercado) {
   ifelse(is.na(r), mercado, r)
 }
 
+# País en mayúsculas y sin tildes, como las glosas de Aduanas («España» -> «ESPANA»).
+# Se aplica a Aduanas y a ODEPA, así ambas fuentes escriben igual cada país.
+normalizar_pais <- function(pais) toupper(trimws(iconv(enc2utf8(pais), to = "ASCII//TRANSLIT")))
+
 asignar_mercado <- function(pais) {
-  p <- toupper(iconv(pais, to = "ASCII//TRANSLIT"))
+  p <- normalizar_pais(pais)
   out <- rep("Otros", length(p))
   asignado <- rep(FALSE, length(p))
   for (m in names(MERCADOS)) {

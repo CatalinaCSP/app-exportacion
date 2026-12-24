@@ -15,7 +15,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
       selectInput(ns("mercado"), "Mercado de destino", choices = NULL),
       selectInput(ns("mes"), "Mes a estimar", choices = NULL),
       div(class = "nota", paste0(
-        "Datos de Aduanas hasta ", fmt_mes(max(hist$mes)), ". Los meses siguientes, aunque ya ",
+        texto_datos_hasta(hist), ". Los meses siguientes, aunque ya ",
         "hayan pasado, se estiman porque aún no se publican.")),
     ),
     mainPanel(

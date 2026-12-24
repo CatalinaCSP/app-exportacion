@@ -59,6 +59,10 @@ agregar_txt_aduanas <- function(ruta_txt) {
   d <- as.data.frame(m, stringsAsFactors = FALSE)
   names(d) <- names(ADUANAS_COLUMNAS)
   d[] <- lapply(d, trimws)
+  # Algunas declaraciones traen la «Ñ» dañada de origen: el primer byte de su UTF-8 (C3,
+  # que en latin-1 es «Ã») seguido de un «?» (feb-2026: «ESPAÃ?A», 111 t que caían en
+  # «Otros»). Es la única letra con tilde en los nombres de país, así que se lee como «N».
+  d$pais <- normalizar_pais(gsub("\u00c3\\?", "N", d$pais))
 
   d$especie <- asignar_especie(d$codigo)
   d <- d[!is.na(d$especie) & d$unidad %in% "6", ]

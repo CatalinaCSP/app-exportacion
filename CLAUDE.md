@@ -26,8 +26,9 @@ marca principal. Colores de la interfaz en `R/graficos.R` y en las variables de
 
 Significa actualizar los datos del dashboard y la app publicada, en este orden:
 
-1. `Rscript scripts/actualizar_todo.R`: descarga los meses nuevos de Aduanas, el dólar y las
-   exportaciones de fruta del Banco Central (valor final, para el ajuste del precio). Si no
+1. `Rscript scripts/actualizar_todo.R`: descarga los meses nuevos de Aduanas, los meses del
+   Boletín de fruta de ODEPA que Aduanas aún no publica, el dólar y las exportaciones de fruta
+   del Banco Central (valor final, para el ajuste del precio). Si no
    hay datos nuevos ni revisiones del Banco Central, termina en segundos sin reentrenar.
 2. Leer el final de `logs/actualizacion_AAAAMM.log`:
    - "Sin meses nuevos de Aduanas ni cambios en ODEPA ni revisiones del Banco Central": no
@@ -41,8 +42,13 @@ Significa actualizar los datos del dashboard y la app publicada, en este orden:
 
 No significa actualizar paquetes de R ni hacer `git pull`, salvo que se pida.
 
-Aduanas publica cada mes con unos 2 meses de atraso: lo normal es que haya datos nuevos una
-vez al mes. Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
+Calendario: ODEPA publica el mes M cerca del día 25 del mes siguiente y Aduanas cerca del
+último día de ese mes (octubre de 2026: ODEPA 25-nov, Aduanas 30-nov). Lo normal es que haya
+datos nuevos dos veces al mes: primero el mes desde ODEPA y días después el mismo mes desde
+Aduanas, que lo reemplaza. En ambos casos el log dice «Modelo actualizado» y hay que publicar.
+Si el log dice «ODEPA no disponible», la actualización siguió sin ODEPA: decírselo a la usuaria.
+
+Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
 
 ## Cambios al modelo
 
@@ -54,7 +60,11 @@ vez al mes. Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --fo
   `experimentos/README.md` y en «Probado y descartado» del README.
 - Referencia actual (dic-2026): error 14,7%, regla del año anterior 16,3%, cobertura 81%.
 - Ya probado y descartado, no repetir sin una idea nueva: Año Nuevo Chino, volumen supuesto
-  con tendencia o último año, volumen de la competencia UE (Eurostat) como variable.
+  con tendencia o último año, volumen de la competencia UE (Eurostat) como variable,
+  variación interanual del último precio.
+- Siguiente idea a probar: ajustar el precio con el valor final de ODEPA por especie-país-mes
+  en vez del factor nacional del Banco Central (ver «Pendiente» del README y
+  `experimentos/README.md`). Cambia contra qué se mide el error: rehacer la referencia.
 - Contexto clave: el FOB de los DUS es provisorio (la fruta va en consignación). El modelo
   entrena con el valor final del Banco Central en kiwi, manzana, pera y palta, y con lo
   declarado en el resto (`AJUSTE_BCCH`); el error siempre se mide contra el valor final.
@@ -71,8 +81,8 @@ Cambios solo de documentación o experimentos descartados no necesitan cambio de
 
 ## Pendiente
 
-Ver «Pendiente» al final del README (competencia en EE.UU. con clave del Census, ODEPA
-manual, Docker sin probar).
+Ver «Pendiente» al final del README (valor final de ODEPA por país para el modelo,
+competencia en EE.UU. con clave del Census, Docker sin probar).
 
 ## Git
 

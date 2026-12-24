@@ -6,11 +6,15 @@
 #   Rscript scripts/01_descargar_aduanas.R            # 2015 al año actual
 #   Rscript scripts/01_descargar_aduanas.R 2022 2025  # rango de años
 #
-# También procesa los .rar/.zip/.txt que dejes a mano en data/raw/aduanas/.
+# También procesa los .rar/.zip/.txt que dejes a mano en data/raw/aduanas/ y, al final,
+# baja de ODEPA los meses que Aduanas aún no publica (data/raw/odepa/boletin_odepa.csv).
 
 source("scripts/_cargar.R")
 
-args <- as.integer(commandArgs(trailingOnly = TRUE))
+# Solo los años: cuando lo llama actualizar_todo.R --forzar, también ve «--forzar»
+# (antes daba el aviso «NAs introducidos por coerción»)
+args <- commandArgs(trailingOnly = TRUE)
+args <- as.integer(args[grepl("^[0-9]{4}$", args)])
 anios <- if (length(args) >= 2) seq(args[1], args[2]) else 2015:as.integer(format(Sys.Date(), "%Y"))
 
 # 1) Archivos dejados manualmente
@@ -31,3 +35,6 @@ for (a in anios) {
 d <- leer_cache_aduanas()
 message("Listo: ", length(unique(d$mes)), " meses entre ",
         format(min(d$mes), "%Y-%m"), " y ", format(max(d$mes), "%Y-%m"))
+
+# 3) ODEPA: meses del último Boletín de fruta que Aduanas aún no publica
+descargar_odepa(max(d$mes))

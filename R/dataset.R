@@ -186,3 +186,14 @@ paises_sin_mercado <- function(n = 20) {
     dplyr::count(pais, wt = kilos / 1000, name = "toneladas", sort = TRUE) |>
     utils::head(n)
 }
+
+# «Datos de Aduanas hasta oct-2026», o «… y de ODEPA hasta nov-2026» si los últimos meses
+# vienen solo de ODEPA (Aduanas aún no los publica)
+texto_datos_hasta <- function(hist) {
+  ultimo <- max(hist$mes)
+  con_aduanas <- if ("fuente" %in% names(hist)) hist$mes[grepl("Aduanas", hist$fuente)] else hist$mes
+  ult_aduanas <- if (length(con_aduanas)) max(con_aduanas) else ultimo
+  if (ultimo > ult_aduanas) {
+    paste0("Datos de Aduanas hasta ", fmt_mes(ult_aduanas), " y de ODEPA hasta ", fmt_mes(ultimo))
+  } else paste0("Datos de Aduanas hasta ", fmt_mes(ultimo))
+}

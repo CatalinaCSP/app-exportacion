@@ -43,9 +43,21 @@ solo_cambio_bcch <- function(previa, nueva) {
 }
 archivo_huella <- "models/huella_datos.txt"
 
+# Mensajes de las fuentes que también van al registro (el resto solo a la consola): de
+# dónde salió el dólar, qué trajo ODEPA, revisiones del Banco Central, hasta qué mes hay datos
+MENSAJES_AL_REGISTRO <- "^(Tipo de cambio|ODEPA|Exportaciones Banco Central|Eurostat|Listo:|ODEPA no disponible)"
+
 correr <- function(s) {
   registrar("Inicio ", s)
-  source(s, encoding = "UTF-8", local = new.env())
+  withCallingHandlers(
+    source(s, encoding = "UTF-8", local = new.env()),
+    message = function(m) {
+      txt <- sub("\n$", "", conditionMessage(m))
+      if (grepl(MENSAJES_AL_REGISTRO, txt)) {
+        writeLines(paste0(format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "    ", txt), con_log)
+        flush(con_log)
+      }
+    })
   registrar("Fin ", s)
 }
 
