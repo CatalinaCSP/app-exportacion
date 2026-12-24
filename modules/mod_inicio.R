@@ -114,7 +114,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
                  "Haz clic en una fruta para ver el detalle.")),
       div(class = "grilla-frutas", tarjetas),
       tags$p(class = "nota nota-centro",
-             paste0("Datos de Aduanas hasta ", fmt_mes(max(hist$mes)), ". Línea continua: precio FOB observado; ",
+             paste0(texto_datos_hasta(hist), ". Línea continua: precio FOB observado; ",
                     "punteada y banda: referencia y rango probable (8 de cada 10 casos). «Ajustado»: FOB corregido con el ",
                     "valor final que registra el Banco Central (los últimos meses son provisorios). «Valor central declarado»: ",
                     "el precio sigue lo declarado en Aduanas y el rango, calibrado contra el valor final, es más ancho. ",

@@ -33,25 +33,32 @@ variables al inicio de [www/css/estilos.css](www/css/estilos.css): si se cambian
 
 ## Actualización mensual
 
-Aduanas publica cada mes con unos 2 meses de atraso. `scripts/actualizar_todo.R`:
+Calendario de las fuentes: ODEPA publica el mes M en su Boletín de fruta cerca del día 25
+del mes siguiente, y Aduanas lo sube a datos.gob.cl cerca del último día de ese mes (octubre
+de 2026: ODEPA el 25-nov, Aduanas el 30-nov). Por eso, a fines de diciembre debieran llegar
+los datos de noviembre. `scripts/actualizar_todo.R`:
 
-- descarga solo los meses nuevos y el dólar;
+- descarga solo los meses nuevos de Aduanas, los meses de ODEPA que Aduanas aún no publica y
+  el dólar;
 - si no llegó nada nuevo, **no reentrena** (termina en segundos); con `--forzar` reentrena igual;
+- si ODEPA adelanta un mes, reentrena con él, y vuelve a hacerlo cuando llega el mismo mes desde
+  Aduanas (que lo reemplaza);
 - deja un registro en `logs/actualizacion_AAAAMM.log` y termina con error si algún paso falla.
 
 La app en ejecución detecta los archivos nuevos (`dataset.rds`, `modelo.rds`,
 `pronosticos.rds`) y los usa desde la siguiente visita, **sin reiniciarla**. Si el último mes
 con datos tiene más de 4 meses, el dashboard muestra un aviso de «Datos desactualizados».
 
-Para programarlo, conviene correrlo varias veces en el mes (si no hay datos nuevos no hace nada):
+Para programarlo, conviene correrlo varias veces en el mes (si no hay datos nuevos no hace
+nada), por ejemplo los días 1, 15 y 27, después de ODEPA (~25) y de Aduanas (~30):
 
 ```sh
-# Windows (Programador de tareas): días 5, 15 y 25 a las 07:00
-schtasks /Create /TN "Actualizar precios fruta" /SC MONTHLY /D 5,15,25 /ST 07:00 ^
+# Windows (Programador de tareas): días 1, 15 y 27 a las 07:00
+schtasks /Create /TN "Actualizar precios fruta" /SC MONTHLY /D 1,15,27 /ST 07:00 ^
   /TR "cmd /c cd /d C:\ruta\app-exportacion && Rscript scripts\actualizar_todo.R"
 
 # Linux (crontab -e)
-0 7 5,15,25 * * cd /ruta/app-exportacion && Rscript scripts/actualizar_todo.R
+0 7 1,15,27 * * cd /ruta/app-exportacion && Rscript scripts/actualizar_todo.R
 ```
 
 ## Publicar
@@ -90,7 +97,7 @@ Copia `.Renviron.example` como `.Renviron` y completa:
 | Fuente | Qué aporta | Cómo se obtiene |
 |---|---|---|
 | **Aduanas** (datos.gob.cl) | FOB y kilos por código arancelario, país y mes. **Base del modelo.** | Automático: [R/fuente_aduanas.R](R/fuente_aduanas.R) |
-| **ODEPA** | Complemento para meses que Aduanas aún no publica | Manual: copiar cifras a `data/raw/odepa/` con el formato de `PLANTILLA_odepa.csv` |
+| **ODEPA** (Boletín de fruta) | Los meses que Aduanas aún no publica (sale unos 5 días antes) | Automático: [R/fuente_odepa.R](R/fuente_odepa.R) deja `data/raw/odepa/boletin_odepa.csv`. También se pueden dejar cifras a mano con el formato de `PLANTILLA_odepa.csv` |
 | **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
 | **Banco Central** | Exportaciones de fruta por producto, Balanza de pagos (valor final, con IVV) | Automático: [R/fuente_bcch_exportaciones.R](R/fuente_bcch_exportaciones.R) |
 | **Eurostat** (Comext DS-045409) | Importaciones de la UE por país de origen (toneladas y euros), para ver la competencia en el Histórico. Sin clave; el modelo no la usa | Automático: [R/fuente_eurostat.R](R/fuente_eurostat.R) |
@@ -111,10 +118,21 @@ guardado en `data/raw/bcch/`) y reintenta hasta 3 veces. Si la fuente no respond
 conservan los datos guardados y la actualización sigue. Para bajar toda la serie de nuevo:
 `descargar_tipo_cambio(completo = TRUE)`.
 
+Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae mes, país, código
+arancelario, toneladas y FOB. En los meses que tienen ambas fuentes, los kilos son
+exactamente los de Aduanas y el FOB coincide en los meses recientes; en los meses antiguos,
+ODEPA ya trae el **valor final** (con los IVV; coincide con el Banco Central: cereza ene-2025,
+ODEPA US$ 1.529 millones, Banco Central 1.539, declarado 1.896). Por eso solo se usan los meses
+que Aduanas aún no publica. La API de reportes de ODEPA pide un token no documentado y no se usa.
+Si la página del boletín cambia, la descarga avisa y la actualización sigue sin ODEPA.
+
 Notas sobre Aduanas: cada mes es un `.rar` con un `.txt` sin encabezado, separado por `;`,
 con 84 campos y coma decimal. Las posiciones de las columnas usadas están en
 `ADUANAS_COLUMNAS` y se tomaron del archivo "Metadata Exportaciones" del portal. Los `.txt`
 (~90 MB cada uno) no se guardan: solo el agregado mensual en `data/processed/aduanas_mensual/`.
+Algunas declaraciones traen la «Ñ» dañada de origen (feb-2026: «ESPAÃ?A»); se lee como «N», y
+los países se guardan en mayúsculas sin tildes (`normalizar_pais()`).
+Para re-procesar un mes, borrar su `aduanas_AAAA_MM.csv` y correr `actualizar_todo.R`.
 
 ## Modelo
 
@@ -144,7 +162,9 @@ Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la 
 FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
 tampoco mejoró. Tampoco mejoró usar como variable el volumen que importa la Unión Europea
 desde los competidores (Eurostat) un año antes, solo o junto con su crecimiento: el error total
-quedó igual (14,7% → 14,6–14,7%) y el de Europa subió (13,8% → 13,9%).
+quedó igual (14,7% → 14,6–14,7%) y el de Europa subió (13,8% → 13,9%). Tampoco la variación
+interanual del último precio (cuánto más caro o barato que un año antes se vendió el último mes
+conocido): 14,67% → 14,68%.
 Cómo probar un cambio al modelo, y la tabla completa de lo probado:
 [experimentos/README.md](experimentos/README.md).
 
@@ -201,5 +221,9 @@ app-exportacion/
 
 - **Competencia en EE.UU.:** la API de comercio del Census pide una clave gratuita
   (api.census.gov/data/key_signup.html). Con ella se podría sumar un panel como el de la UE.
-- **ODEPA:** sigue siendo carga manual (`data/raw/odepa/`).
+- **Valor final de ODEPA por país (la principal idea para el modelo):** ODEPA trae, en los
+  meses con más de ~6 meses, el FOB final con IVV por especie, país y mes; el Banco Central
+  solo por especie y sin durazno, mandarina ni limón. Usarlo para el ajuste del precio podría
+  bajar el error, sobre todo en cereza, uva y palta. Detalle y cómo probarlo en
+  [experimentos/README.md](experimentos/README.md).
 - **Docker:** el `Dockerfile` no se ha probado en un servidor real.

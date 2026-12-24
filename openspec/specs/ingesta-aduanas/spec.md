@@ -63,3 +63,10 @@ Al leer los agregados guardados, el sistema SHALL usar un único archivo por mes
 #### Scenario: Mes duplicado
 - **WHEN** hay un agregado descargado y otro cargado manualmente para el mismo mes
 - **THEN** se usa solo uno de ellos, elegido de forma determinista
+
+### Requirement: Nombres de país normalizados
+El sistema SHALL guardar el país en mayúsculas sin tildes y SHALL leer como «N» la «Ñ» dañada de origen (el byte C3 seguido de «?»).
+
+#### Scenario: Ñ dañada
+- **WHEN** una declaración de febrero de 2026 trae el país «ESPAÃ?A»
+- **THEN** el país se guarda como «ESPANA» y cuenta en el mercado España, no en «Otros»

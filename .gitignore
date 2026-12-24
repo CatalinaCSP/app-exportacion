@@ -11,3 +11,6 @@ data/raw/aduanas/*.txt
 
 logs/
 experimentos/resultados/
+
+# Meses de ODEPA que Aduanas aún no publica: se regenera en cada actualización
+data/raw/odepa/boletin_odepa.csv

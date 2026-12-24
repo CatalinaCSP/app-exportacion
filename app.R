@@ -89,8 +89,8 @@ pie <- function(hist, obj) {
         if (isTRUE(MARCA$demostracion)) tags$span(class = "pie-demo", paste0("· ", MARCA$nombre, " es una marca de demostración")),
         tags$span(class = "pie-credito", "Hecho por", logo_inference(18), tags$b("Inference"))),
     div(paste0(
-      "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl); Banco Central de Chile (exportaciones de la Balanza de pagos y dólar observado); Eurostat (importaciones de la UE). ",
-      "Datos hasta ", fmt_mes(max(hist$mes)), ". Modelo entrenado el ",
+      "Fuentes: Servicio Nacional de Aduanas (datos.gob.cl); ODEPA (meses que Aduanas aún no publica); Banco Central de Chile (exportaciones de la Balanza de pagos y dólar observado); Eurostat (importaciones de la UE). ",
+      texto_datos_hasta(hist), ". Modelo entrenado el ",
       format(obj$entrenado, "%d-%m-%Y"), ".")))
 }
 
@@ -158,8 +158,8 @@ construir_ui <- function(e) {
       tags$ul(
         tags$li(tags$b("Aduanas (datos.gob.cl):"), "registros de exportación con FOB y kilos por código",
                 "arancelario y país. Es la base del modelo."),
-        tags$li(tags$b("ODEPA:"), "complemento opcional para meses aún no publicados por Aduanas",
-                "(ver data/raw/odepa/PLANTILLA_odepa.csv)."),
+        tags$li(tags$b("ODEPA (Boletín de fruta):"), "rellena los meses que Aduanas aún no publica en datos.gob.cl",
+                "(sale unos días antes, con los mismos kilos y FOB). Cuando llega Aduanas, se usa Aduanas."),
         tags$li(tags$b("Banco Central de Chile:"), "exportaciones de fruta por producto de la Balanza de pagos",
                 "(valor final, para el ajuste) y dólar observado (API BDE; respaldo del dólar: mindicador.cl)."),
         tags$li(tags$b("Eurostat (Comext):"), "importaciones mensuales de la Unión Europea por país de origen,",

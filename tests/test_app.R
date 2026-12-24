@@ -37,6 +37,17 @@ cs <- color_seleccion(c("Brasil", "Países Bajos", "Otros", "Japón"), c("Paíse
 stopifnot(identical(cs, c(PALETA[2], PALETA[1], COLOR_OTROS, PALETA[3])))
 cat("mercados ok:", length(unique(hist$mercado)), "mercados en el panel\n")
 
+# Países normalizados (Aduanas y ODEPA escriben igual cada país) y texto de vigencia
+# cuando el último mes viene solo de ODEPA
+stopifnot(identical(normalizar_pais(c("Espa\u00f1a", "ESPANA", "Emiratos \u00c1rabes Unidos", " Canad\u00e1")),
+                    c("ESPANA", "ESPANA", "EMIRATOS ARABES UNIDOS", "CANADA")),
+          !any(grepl("[^ -~]", unique(leer_cache_aduanas()$pais))))
+h_odepa <- rbind(hist[hist$mes == max(hist$mes), ][1, ], hist[hist$mes == max(hist$mes), ][1, ])
+h_odepa$mes[2] <- max(hist$mes) %m+% months(1); h_odepa$fuente <- c("Aduanas", "ODEPA")
+stopifnot(grepl("y de ODEPA hasta", texto_datos_hasta(h_odepa)),
+          !grepl("ODEPA", texto_datos_hasta(h_odepa[1, ])))
+cat("países y vigencia ok\n")
+
 # Ajuste con el Banco Central: valor final = declarado x factor, factor dentro del
 # tope, especies sin serie sin ajuste, el modelo aprende del valor final solo en
 # AJUSTE_BCCH$entrena_ajustado, y en un mes grande el FOB declarado de todos los

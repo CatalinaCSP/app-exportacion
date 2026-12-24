@@ -39,7 +39,17 @@ Criterio: se incorpora si baja el error total (la columna `error`) sin empeorar 
 | Volumen supuesto: tendencia o último año en vez de mediana de 3 años | 14,1% vs 14,0% | descartado |
 | Volumen de la competencia en la UE (Eurostat, m-12) | 14,66% → 14,69%; Europa 13,8% → 13,9% | descartado |
 | Ídem + crecimiento de la competencia | 14,66% → 14,60%; Europa 13,8% → 13,9% | descartado |
+| Variación interanual del último precio (último precio / el de un año antes) | 14,67% → 14,68%; cobertura 80,6% → 80,7% | descartado ([variable_variacion_interanual.R](variable_variacion_interanual.R)) |
 | 300 árboles en vez de 500, guardado con xz | la validación usa los mismos 300 | **incorporado** (modelo de 52 a 14 MB, carga en ~1 s) |
 
-Pendientes posibles: competencia en EE.UU. (API del Census, pide una clave gratuita);
-datos semanales (se decidió no hacerlos en la etapa 5 de la auditoría).
+Pendientes posibles:
+
+- **Ajustar con el valor final de ODEPA por país** (la idea más prometedora, dic-2026). Hoy el
+  valor final viene del Banco Central, que es nacional por especie: un mismo factor para todos
+  los mercados, y nada para durazno, mandarina y limón. El Excel del Boletín de fruta de ODEPA
+  trae, en los meses con más de ~6 meses, el FOB final por especie, país y mes (cereza ene-2025:
+  ODEPA US$ 1.529 millones, Banco Central 1.539, declarado 1.896; los kilos son los mismos de
+  Aduanas). Probarlo cambia también contra qué se mide el error, así que hay que recalcular la
+  referencia con la nueva medida antes de comparar.
+- Competencia en EE.UU. (API del Census, pide una clave gratuita).
+- Datos semanales (se decidió no hacerlos en la etapa 5 de la auditoría).
