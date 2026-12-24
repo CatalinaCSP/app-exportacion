@@ -7,7 +7,9 @@
 #   Rscript scripts/01_descargar_aduanas.R 2022 2025  # rango de años
 #
 # También procesa los .rar/.zip/.txt que dejes a mano en data/raw/aduanas/ y, al final,
-# baja de ODEPA los meses que Aduanas aún no publica (data/raw/odepa/boletin_odepa.csv).
+# baja el Boletín de fruta de ODEPA: el valor final por país
+# (data/raw/odepa_historico/valor_final_odepa.csv) y los meses que Aduanas aún no publica
+# (data/raw/odepa/boletin_odepa.csv).
 
 source("scripts/_cargar.R")
 
@@ -36,5 +38,5 @@ d <- leer_cache_aduanas()
 message("Listo: ", length(unique(d$mes)), " meses entre ",
         format(min(d$mes), "%Y-%m"), " y ", format(max(d$mes), "%Y-%m"))
 
-# 3) ODEPA: meses del último Boletín de fruta que Aduanas aún no publica
+# 3) ODEPA: valor final por país y meses que Aduanas aún no publica
 descargar_odepa(max(d$mes))

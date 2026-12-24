@@ -90,7 +90,12 @@ El "último precio" y el "precio de hace 12 meses" que usa el modelo, al entrena
 - **THEN** el precio de hace 12 meses toma el valor del último precio de referencia
 
 ### Requirement: Validación realista
-El sistema SHALL validar el modelo simulando el uso del dashboard: desde orígenes cada 2 meses desde julio de 2017, entrenar solo con los datos disponibles a esa fecha y pronosticar 12 meses con volumen supuesto y pronóstico recursivo, comparando con el valor final (`fob_kg_final`) y con el valor final del mismo mes del año anterior y el último conocido. En cada origen, los últimos `AJUSTE_BCCH$meses_provisorio` meses MUST usar el factor típico conocido en ese momento, no el factor real. Los resultados MUST guardarse con el modelo, expresados por plazo desde hoy (considerando el atraso de Aduanas).
+El sistema SHALL validar el modelo simulando el uso del dashboard:
+- desde orígenes cada 2 meses desde julio de 2017, entrenar solo con los datos disponibles a esa fecha;
+- pronosticar 12 meses con volumen supuesto y pronóstico recursivo;
+- comparar con el valor final por mercado (`fob_kg_final`), con el valor final del mismo mes del año anterior y con el último conocido.
+
+En cada origen, los últimos `AJUSTE$meses_provisorio` meses MUST usar el factor típico conocido en ese momento, no el factor real. Ese factor típico es la mediana del mismo mes del año en ese especie-mercado o, si no hay, la nacional, calculada solo con factores ya definitivos en el origen. Los resultados MUST guardarse con el modelo, expresados por plazo desde hoy (considerando el atraso de Aduanas).
 
 #### Scenario: Cifras por plazo
 - **WHEN** termina el entrenamiento
@@ -98,7 +103,7 @@ El sistema SHALL validar el modelo simulando el uso del dashboard: desde orígen
 
 #### Scenario: Sin información futura
 - **WHEN** se valida desde febrero de 2025
-- **THEN** el precio de la cereza en febrero de 2025 que ve el modelo usa el factor típico de febrero y no el real (0,711)
+- **THEN** el factor de la cereza a China en febrero de 2025 es el típico de febrero y no el real, y los factores de los meses con más de `AJUSTE$meses_provisorio` meses en el origen son los reales
 
 ### Requirement: Rangos calibrados
 El sistema SHALL ensanchar cada lado del rango P10–P90 con su propio factor, calculado a partir de la validación realista para que ~10% de los valores finales quede bajo P10 y ~10% sobre P90, por especie-mercado, especie o global según los datos disponibles. Cada lado SHALL partir de un ancho mínimo de 5% de la mediana. Los factores MUST ser al menos 1 y MUST NOT cambiar la mediana.

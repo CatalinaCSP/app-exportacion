@@ -97,34 +97,38 @@ Copia `.Renviron.example` como `.Renviron` y completa:
 | Fuente | Qué aporta | Cómo se obtiene |
 |---|---|---|
 | **Aduanas** (datos.gob.cl) | FOB y kilos por código arancelario, país y mes. **Base del modelo.** | Automático: [R/fuente_aduanas.R](R/fuente_aduanas.R) |
-| **ODEPA** (Boletín de fruta) | Los meses que Aduanas aún no publica (sale unos 5 días antes) | Automático: [R/fuente_odepa.R](R/fuente_odepa.R) deja `data/raw/odepa/boletin_odepa.csv`. También se pueden dejar cifras a mano con el formato de `PLANTILLA_odepa.csv` |
+| **ODEPA** (Boletín de fruta) | **Valor final** (con IVV) por especie, país y mes desde 2015, para el ajuste del precio; y los meses que Aduanas aún no publica (sale unos 5 días antes) | Automático: [R/fuente_odepa.R](R/fuente_odepa.R) deja `data/raw/odepa_historico/valor_final_odepa.csv` (en git) y `data/raw/odepa/boletin_odepa.csv`. También se pueden dejar cifras a mano con el formato de `PLANTILLA_odepa.csv` |
 | **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
-| **Banco Central** | Exportaciones de fruta por producto, Balanza de pagos (valor final, con IVV) | Automático: [R/fuente_bcch_exportaciones.R](R/fuente_bcch_exportaciones.R) |
 | **Eurostat** (Comext DS-045409) | Importaciones de la UE por país de origen (toneladas y euros), para ver la competencia en el Histórico. Sin clave; el modelo no la usa | Automático: [R/fuente_eurostat.R](R/fuente_eurostat.R) |
 
 Notas sobre el valor final: en fruta, el FOB de los DUS es el que estima el exportador al
 embarcar (casi todo va en consignación); el valor final llega meses después con el Informe de
-Variación de Valor (IVV). El Banco Central lo incorpora en la Balanza de pagos. Para cereza,
-uva, arándano, manzana, pera, kiwi, ciruela y palta, `construir_dataset()` calcula cada mes
-el factor valor Banco Central / FOB declarado y guarda tres precios: `fob_kg_declarado`,
-`fob_kg_final` (declarado × factor) y `fob_kg`, el que usa el modelo (el final en kiwi,
-manzana, pera y palta; el declarado en el resto, ver `AJUSTE_BCCH` en
-[R/config.R](R/config.R)). El error y el rango se miden siempre contra el valor final. Si el
-Banco Central revisa meses pasados más de 1%, `actualizar_todo.R` reentrena aunque no haya
-meses nuevos de Aduanas.
+Variación de Valor (IVV). ODEPA lo incorpora en su Boletín de fruta, por país: en los meses con
+más de ~6 meses, su FOB es el valor final (por temporada suma lo mismo que el Banco Central en
+la Balanza de pagos, que se usaba hasta dic-2026 pero es nacional y no tiene durazno, mandarina
+ni limón). `factores_odepa()` ([R/dataset.R](R/dataset.R)) calcula para cada
+especie-mercado-mes el factor = FOB de ODEPA / FOB declarado (en mercados-mes chicos se acerca
+al nacional; los últimos 6 meses del boletín, que aún no tienen los IVV, usan el factor típico
+de ese mes) y guarda tres precios: `fob_kg_declarado`, `fob_kg_final` (declarado × factor) y
+`fob_kg`, el que usa el modelo (el final en kiwi, manzana, pera, palta, mandarina y durazno;
+el declarado en el resto, ver `AJUSTE` en [R/config.R](R/config.R)). El error y el rango se
+miden siempre contra el valor final de cada mercado. Si ODEPA revisa meses pasados más de 1%,
+`actualizar_todo.R` reentrena aunque no haya meses nuevos de Aduanas («Ajuste ODEPA
+revisado»).
 
 Notas sobre el dólar: la descarga es incremental (solo pide desde el año del último dato
 guardado en `data/raw/bcch/`) y reintenta hasta 3 veces. Si la fuente no responde, se
 conservan los datos guardados y la actualización sigue. Para bajar toda la serie de nuevo:
 `descargar_tipo_cambio(completo = TRUE)`.
 
-Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae mes, país, código
-arancelario, toneladas y FOB. En los meses que tienen ambas fuentes, los kilos son
-exactamente los de Aduanas y el FOB coincide en los meses recientes; en los meses antiguos,
-ODEPA ya trae el **valor final** (con los IVV; coincide con el Banco Central: cereza ene-2025,
-ODEPA US$ 1.529 millones, Banco Central 1.539, declarado 1.896). Por eso solo se usan los meses
-que Aduanas aún no publica. La API de reportes de ODEPA pide un token no documentado y no se usa.
-Si la página del boletín cambia, la descarga avisa y la actualización sigue sin ODEPA.
+Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
+período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses
+que tienen ambas fuentes, los kilos son exactamente los de Aduanas y el FOB coincide en los
+meses recientes; en los meses antiguos, ODEPA ya trae el **valor final** (cereza ene-2025:
+ODEPA US$ 1.529 millones, Banco Central 1.539, declarado 1.896). Por eso, como complemento,
+solo se usan los meses que Aduanas aún no publica. La API de reportes de ODEPA pide un token no
+documentado y no se usa. Si la página del boletín cambia o no responde, la descarga avisa
+(«ODEPA no disponible») y la actualización sigue con el valor final guardado.
 
 Notas sobre Aduanas: cada mes es un `.rar` con un `.txt` sin encabezado, separado por `;`,
 con 84 campos y coma decimal. Las posiciones de las columnas usadas están en
@@ -144,18 +148,20 @@ precio del mismo mes del año anterior, volumen típico del mes y dólar observa
 
 La validación ([R/validacion.R](R/validacion.R)) simula el uso real: desde unos 56 momentos
 del pasado (cada 2 meses desde julio de 2017) entrena solo con lo disponible a esa fecha,
-pronostica 12 meses sin conocer el volumen real y compara con el valor final (FOB ajustado con
-el Banco Central), frente a dos reglas simples (valor final del año anterior y último conocido).
-En cada fecha, los últimos 6 meses usan el factor de ajuste típico, porque el valor final aún
-no existía. Más allá del mes siguiente el modelo solo no superaba al precio del año
+pronostica 12 meses sin conocer el volumen real y compara con el valor final de cada mercado
+(FOB ajustado con ODEPA), frente a dos reglas simples (valor final del año anterior y último
+conocido). En cada fecha, los últimos 6 meses usan el factor de ajuste típico, porque el valor
+final aún no existía. Más allá del mes siguiente el modelo solo no superaba al precio del año
 anterior, así que desde ahí la estimación promedia ambos (`MEZCLA` en
 [R/config.R](R/config.R)); entre cuatro alternativas probadas fue la de menor error. Con esas
 pruebas se calibra el rango P10–P90 para que contenga ~80% de los
 valores finales. Los resultados se ven en la pestaña **Modelo**.
 
-Desempeño actual (dic-2026, datos hasta 2026-10): error 14,7% contra el valor final, frente a
-16,3% de la regla «precio del año anterior»; el rango P10–P90 contiene 81% de los valores
-finales. Lo más difícil: cereza (24%), uva (19%), palta (18%) y el mercado Argentina.
+Desempeño actual (dic-2026, datos hasta 2026-10): error 17,5% contra el valor final de cada
+mercado, frente a 19,8% de la regla «precio del año anterior»; el rango P10–P90 contiene 80% de
+los valores finales. Lo más difícil: cereza (25%), durazno (25%), uva (21%) y limón (21%). Hasta
+dic-2026 el error se medía contra el valor final nacional del Banco Central (14,7%, año anterior
+16,3%): la vara por mercado es más exigente, y medido con ella el modelo anterior tenía 18,0%.
 
 Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
 Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
@@ -186,7 +192,7 @@ app-exportacion/
 ├── app.R                    # Dashboard (UI + server)
 ├── R/                       # Funciones (Shiny las carga automáticamente)
 │   ├── config.R             #   especies, códigos arancelarios, mercados, rutas
-│   ├── fuente_*.R           #   lectura de cada fuente (Aduanas, ODEPA, dólar, Banco Central, Eurostat)
+│   ├── fuente_*.R           #   lectura de cada fuente (Aduanas, ODEPA, dólar, Eurostat)
 │   ├── dataset.R            #   panel mensual especie x mercado
 │   ├── modelo.R             #   entrenamiento y pronóstico
 │   ├── validacion.R         #   validación realista y calibración del rango
@@ -221,9 +227,7 @@ app-exportacion/
 
 - **Competencia en EE.UU.:** la API de comercio del Census pide una clave gratuita
   (api.census.gov/data/key_signup.html). Con ella se podría sumar un panel como el de la UE.
-- **Valor final de ODEPA por país (la principal idea para el modelo):** ODEPA trae, en los
-  meses con más de ~6 meses, el FOB final con IVV por especie, país y mes; el Banco Central
-  solo por especie y sin durazno, mandarina ni limón. Usarlo para el ajuste del precio podría
-  bajar el error, sobre todo en cereza, uva y palta. Detalle y cómo probarlo en
-  [experimentos/README.md](experimentos/README.md).
+- **Modelo:** no hay una idea en curso. Lo ya probado está en
+  [experimentos/README.md](experimentos/README.md); lo que más falla es la cereza (25%), cuyo
+  valor final cambia mucho de un año a otro.
 - **Docker:** el `Dockerfile` no se ha probado en un servidor real.

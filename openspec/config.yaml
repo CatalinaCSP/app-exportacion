@@ -12,31 +12,32 @@ context: |
   de regresión por cuantiles); httr/jsonlite para descargas. Sin base de datos: los
   datos viven en archivos (data/raw, data/processed, models/modelo.rds).
 
-  Flujo: scripts/01 Aduanas y ODEPA -> 02 dólar, exportaciones del Banco Central y Eurostat
+  Flujo: scripts/01 Aduanas y ODEPA (valor final por país y complemento) -> 02 dólar y Eurostat
   -> 03 dataset -> 04 modelo (scripts/actualizar_todo.R los corre en orden). La app
   (app.R) solo lee archivos (dataset.rds, modelo.rds, pronosticos.rds, el CSV de
   Eurostat); nunca descarga ni entrena. Publicada en shinyapps.io con
   scripts/publicar_shinyapps.R, que sube una lista fija de archivos.
 
-  Fuentes: Aduanas (DUS, FOB declarado; base del modelo), Banco Central (dólar y valor
-  final de las exportaciones de fruta, con IVV), Eurostat Comext DS-045409 (importaciones
-  de la UE por origen; solo para el panel de competencia), ODEPA (Boletín de fruta,
-  automático: solo los meses que Aduanas aún no publica; en meses antiguos trae el valor
-  final por país, ver «Pendiente» del README).
+  Fuentes: Aduanas (DUS, FOB declarado; base del modelo), ODEPA (Boletín de fruta,
+  automático: valor final con IVV por especie-país-mes desde 2015, para el ajuste, y los
+  meses que Aduanas aún no publica), Banco Central (solo el dólar), Eurostat Comext
+  DS-045409 (importaciones de la UE por origen; solo para el panel de competencia).
 
   Hechos de dominio que condicionan los cambios:
   - El FOB declarado es provisorio (la fruta va casi toda en consignación). El modelo
-    entrena con el valor final en kiwi, manzana, pera y palta y con el declarado en el
-    resto (AJUSTE_BCCH); el error y el rango se miden siempre contra el valor final.
+    entrena con el valor final de ODEPA por mercado en kiwi, manzana, pera, palta,
+    mandarina y durazno, y con el declarado en el resto (AJUSTE); el error y el rango se
+    miden siempre contra el valor final de cada mercado.
   - 23 mercados: países con al menos 5% del volumen de su región, el resto en
     «<Región> (otros)» (MERCADOS y REGION_MERCADO en R/config.R).
   - Meses con menos de 5% del volumen del mes peak no se estiman; rango «muy incierto»
     si P90/P10 > 4 (VISIBLE en R/config.R).
 
-  Desempeño de referencia (validación realista, dic-2026): error 14,7% contra el valor
-  final, regla «año anterior» 16,3%, cobertura P10–P90 81%. Ya probado y descartado: Año
-  Nuevo Chino, volumen supuesto con tendencia, volumen de la competencia UE como variable,
-  variación interanual del último precio (detalle en experimentos/README.md).
+  Desempeño de referencia (validación realista, dic-2026): error 17,5% contra el valor
+  final de cada mercado, regla «año anterior» 19,8%, cobertura P10–P90 80%. Ya probado y
+  descartado: Año Nuevo Chino, volumen supuesto con tendencia, volumen de la competencia UE
+  como variable, variación interanual del último precio, valor final en las 11 especies
+  (detalle en experimentos/README.md).
 
   Convenciones:
   - Código, comentarios, mensajes y UI en español.

@@ -32,32 +32,22 @@ entrenar_simple <- function(dk, vars = VARIABLES_BASE, num_trees = NUM_ARBOLES, 
        niveles = niveles, imputacion = imputacion)
 }
 
-# Lo que se sabía del ajuste del Banco Central en el origen `o`: el valor final de los
-# últimos AJUSTE_BCCH$meses_provisorio meses aún no estaba (faltaban IVV). En esos meses
-# el precio se reemplaza por el declarado multiplicado por el factor típico de ese mes
-# del año, calculado solo con factores ya definitivos en `o`. Sin esto, la validación
+# Lo que se sabía del ajuste en el origen `o`: el valor final de ODEPA de los últimos
+# AJUSTE$meses_provisorio meses aún no estaba (faltaban IVV). En esos meses el factor se
+# reemplaza por el típico (mediana del mismo mes del año en el mercado o, si no hay, la
+# nacional), calculado solo con factores ya definitivos en `o`. Sin esto, la validación
 # usaría información que en ese momento no existía.
-simular_ajuste_en <- function(dk, o, par = AJUSTE_BCCH) {
-  if (!"factor" %in% names(dk)) return(dk)
-  hasta_final <- o %m-% months(par$meses_provisorio)
-  fac <- dplyr::distinct(dk, especie, mes, factor, ajuste)
-  fac <- fac[fac$ajuste != "Sin ajuste" & fac$mes <= hasta_final, ]
-  i <- which(dk$ajuste != "Sin ajuste" & dk$mes > hasta_final)
-  if (length(i) == 0) return(dk)
-  clave <- paste(dk$especie[i], dk$mes[i])
-  u <- unique(data.frame(especie = dk$especie[i], mes = dk$mes[i], clave = clave))
-  u$f <- vapply(seq_len(nrow(u)), function(k) {
-    ref <- fac$factor[fac$especie == u$especie[k] & lubridate::month(fac$mes) == lubridate::month(u$mes[k]) &
-                        fac$mes >= u$mes[k] %m-% months(12 * par$anios_tipico)]
-    if (length(ref)) stats::median(ref) else 1
-  }, numeric(1))
-  f <- u$f[match(clave, u$clave)]
-  dk$factor[i] <- f
-  dk$fob_final[i] <- dk$fob_declarado[i] * f
-  dk$fob_kg_final[i] <- dk$fob_kg_declarado[i] * f
-  aj <- i[especie_entrena_ajustado(dk$especie[i])]
-  dk$fob[aj] <- dk$fob_final[aj]
-  dk$fob_kg[aj] <- dk$fob_kg_final[aj]
+simular_ajuste_en <- function(dk, o, par = AJUSTE) {
+  if (!"factor" %in% names(dk) || all(dk$ajuste == "Sin ajuste")) return(dk)
+  conocido <- dk$ajuste == "ODEPA" & dk$mes <= o %m-% months(par$meses_provisorio)
+  dk$factor_nacional[!conocido] <- NA_real_
+  dk$factor[!conocido] <- NA_real_
+  dk <- completar_factores_tipicos(dk, conocido, par)
+  dk$fob_final <- dk$fob_declarado * dk$factor
+  dk$fob_kg_final <- dk$fob_final / dk$kilos
+  aj <- especie_entrena_ajustado(dk$especie)
+  dk$fob <- ifelse(aj, dk$fob_final, dk$fob_declarado)
+  dk$fob_kg <- dk$fob / dk$kilos
   dk
 }
 

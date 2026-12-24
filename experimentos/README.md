@@ -30,9 +30,24 @@ Criterio: se incorpora si baja el error total (la columna `error`) sin empeorar 
 
 ## Resultados (dic-2026, datos hasta 2026-10)
 
+Desde el ajuste con ODEPA por mercado, el error se mide contra el **valor final de cada
+mercado** (antes, contra el valor final nacional del Banco Central). Las cifras de las dos
+varas no se comparan entre sí.
+
+Contra el valor final de ODEPA por mercado ([ajuste_odepa_pais.R](ajuste_odepa_pais.R)):
+
 | Prueba | Error | Resultado |
 |---|---|---|
-| Modelo actual (23 mercados, valor central suavizado) | 14,7% (año anterior: 16,3%; cobertura 81%) | referencia |
+| Modelo anterior (factor nacional del Banco Central en kiwi, manzana, pera y palta) | 17,98% (año anterior 19,75%; cobertura 80,2%) | referencia con la vara nueva |
+| Factor del mercado (ODEPA) en esas 4 especies | 17,78%; palta 21,3% → 18,2%; cobertura 79,6% | — |
+| Factor del mercado en las 11 especies | 18,52%; cereza 25% → 32%, arándano y limón peor; mandarina 19,9% → 16,8% | descartado |
+| **Factor del mercado en esas 4 + mandarina y durazno** | **17,53%**; palta 18,1%, mandarina 16,9%; cobertura 80,0% | **incorporado** (modelo actual) |
+
+Contra el valor final nacional del Banco Central (hasta dic-2026):
+
+| Prueba | Error | Resultado |
+|---|---|---|
+| Modelo de entonces (23 mercados, valor central suavizado) | 14,7% (año anterior: 16,3%; cobertura 81%) | referencia |
 | Valor central = promedio de cuantiles 40/50/60 | igual que la mediana | **incorporado** (ya no copia el precio del año anterior) |
 | Mercados por país (23) en vez de regiones (11) | 14,0% → 14,7% | **incorporado** (misma ventaja sobre el año anterior) |
 | Días al Año Nuevo Chino | cereza 24,0% → 24,2% | descartado |
@@ -42,14 +57,14 @@ Criterio: se incorpora si baja el error total (la columna `error`) sin empeorar 
 | Variación interanual del último precio (último precio / el de un año antes) | 14,67% → 14,68%; cobertura 80,6% → 80,7% | descartado ([variable_variacion_interanual.R](variable_variacion_interanual.R)) |
 | 300 árboles en vez de 500, guardado con xz | la validación usa los mismos 300 | **incorporado** (modelo de 52 a 14 MB, carga en ~1 s) |
 
+Las variantes anteriores al ajuste con ODEPA redefinen funciones del código de entonces
+(`AJUSTE_BCCH`, el factor nacional): para repetirlas hay que adaptarlas. Igual
+[ajuste_odepa_pais.R](ajuste_odepa_pais.R), que quedó como registro: su modo C es lo que hoy
+hace `factores_odepa()` en R/dataset.R (se comprobó que da exactamente lo mismo).
+
 Pendientes posibles:
 
-- **Ajustar con el valor final de ODEPA por país** (la idea más prometedora, dic-2026). Hoy el
-  valor final viene del Banco Central, que es nacional por especie: un mismo factor para todos
-  los mercados, y nada para durazno, mandarina y limón. El Excel del Boletín de fruta de ODEPA
-  trae, en los meses con más de ~6 meses, el FOB final por especie, país y mes (cereza ene-2025:
-  ODEPA US$ 1.529 millones, Banco Central 1.539, declarado 1.896; los kilos son los mismos de
-  Aduanas). Probarlo cambia también contra qué se mide el error, así que hay que recalcular la
-  referencia con la nueva medida antes de comparar.
+- La cereza sigue siendo lo que más falla (25%): su valor final cambia mucho de un año a otro
+  y aprender de él empeora (25% → 32%).
 - Competencia en EE.UU. (API del Census, pide una clave gratuita).
 - Datos semanales (se decidió no hacerlos en la etapa 5 de la auditoría).

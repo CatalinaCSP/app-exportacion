@@ -24,7 +24,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
       uiOutput(ns("tarjetas")),
       div(class = "panel-grafico",
           tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
-          tags$p(class = "nota", "Línea continua: precio FOB observado (ajustado con el Banco Central en kiwi, manzana, pera y palta; declarado en el resto). Línea punteada y banda:",
+          tags$p(class = "nota", "Línea continua: precio FOB observado (ajustado con el valor final de ODEPA en kiwi, manzana, pera, palta, mandarina y durazno; declarado en el resto). Línea punteada y banda:",
                  "pronóstico de los próximos meses de temporada (valor central y rango probable, 8 de cada 10 casos).",
                  "Rombo: el mes seleccionado. El tamaño de cada punto indica el volumen del mes."),
           highcharter::highchartOutput(ns("grafico"), height = "400px")),
@@ -61,7 +61,6 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       f
     }
     p12_tab <- precios_anio_anterior(hist)
-    firme <- pct_firme_reciente(hist)
 
     # Mercado vigente. Al cambiar la especie se fija aquí mismo el nuevo mercado,
     # sin esperar a que el navegador devuelva el selector actualizado: así el gráfico
@@ -190,8 +189,6 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
       avisos <- list()
       if (especie_ajustada(input$especie)) {
         avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_ajuste_estimacion(input$especie))))
-      } else if (en_consignacion(input$especie, firme)) {
-        avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_consignacion(input$especie, firme))))
       }
       err <- error_tipico(obj$validacion, input$especie, mercado_sel())
       if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(

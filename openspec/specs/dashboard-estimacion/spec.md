@@ -28,8 +28,12 @@ La pestaña SHALL mostrar el precio FOB estimado (valor central), el rango proba
 - **THEN** la tarjeta del rango dice «Muy incierto», y el gráfico no muestra la barra del rango de ese mes ni sus números
 
 #### Scenario: Especie en consignación
-- **WHEN** la especie elegida no tiene serie en el Banco Central y vendió a firme menos de `CONSIGNACION$umbral_firme` de su volumen de los últimos `CONSIGNACION$meses`
-- **THEN** se muestra un aviso de que se vende mayormente en consignación, con su % a firme, y de que el FOB declarado al embarque es provisorio
+- **WHEN** la especie elegida vendió a firme menos de `CONSIGNACION$umbral_firme` de su volumen de los últimos `CONSIGNACION$meses` (por ejemplo, mandarina)
+- **THEN** el aviso dice de qué precio aprende la estimación (en la mandarina, el ajustado con el valor final de ODEPA) y no dice que la especie no tiene serie
+
+#### Scenario: Especie que aprende de lo declarado
+- **WHEN** la especie elegida no está en `AJUSTE$entrena_ajustado` (por ejemplo, cereza o limón)
+- **THEN** se muestra un aviso de que el valor central sigue el FOB declarado y el rango está calibrado contra el valor final que registra ODEPA
 
 ### Requirement: Gráfico de serie y pronóstico
 La pestaña SHALL graficar el precio observado de los últimos 48 meses, el pronóstico de temporada (mediana y banda P10–P90) sin los meses de envíos marginales, y el mes seleccionado con su rango, cortando las líneas en los meses sin envíos.

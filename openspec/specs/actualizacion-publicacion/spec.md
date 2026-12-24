@@ -7,15 +7,21 @@ TBD - created by archiving change quitar-simulador-y-publicar. Update Purpose af
 ## Requirements
 
 ### Requirement: Actualización mensual desatendida
-`scripts/actualizar_todo.R` SHALL descargar los meses nuevos de Aduanas, los meses del Boletín de fruta de ODEPA que Aduanas aún no publica, el dólar y las exportaciones de fruta del Banco Central, y SHALL reconstruir el dataset y re-entrenar solo si cambió la huella de los datos de entrada (agregados de Aduanas, CSV de ODEPA y contenido de la serie del Banco Central) o si se pasa `--forzar`. SHALL registrar cada paso en `logs/actualizacion_AAAAMM.log`, junto con los mensajes de las fuentes (origen del dólar, ODEPA, revisiones del Banco Central, Eurostat, último mes de Aduanas), y terminar con código distinto de cero si un paso falla.
+`scripts/actualizar_todo.R` SHALL descargar los meses nuevos de Aduanas, el Boletín de fruta de ODEPA (valor final por país y meses que Aduanas aún no publica), el dólar y Eurostat. SHALL reconstruir el dataset y re-entrenar solo si cambió la huella de los datos de entrada o si se pasa `--forzar`. La huella cubre los agregados de Aduanas, los CSV de ODEPA del complemento y el contenido de la serie del valor final de ODEPA.
+
+SHALL registrar cada paso en `logs/actualizacion_AAAAMM.log`, junto con los mensajes de las fuentes: origen del dólar, ODEPA (incluidas sus revisiones del valor final), Eurostat y último mes de Aduanas. SHALL terminar con código distinto de cero si un paso falla.
 
 #### Scenario: Sin meses nuevos
-- **WHEN** se ejecuta, Aduanas no publicó ningún mes nuevo, ODEPA no adelantó ningún mes y el Banco Central no revisó la serie
+- **WHEN** se ejecuta, Aduanas no publicó ningún mes nuevo, ODEPA no adelantó ningún mes y no revisó el valor final
 - **THEN** no reconstruye ni re-entrena, y el registro dice que el modelo ya está al día
 
 #### Scenario: Revisión del Banco Central
-- **WHEN** no hay meses nuevos de Aduanas pero el Banco Central corrigió el valor final de meses pasados más allá de la tolerancia
-- **THEN** reconstruye y re-entrena, y el registro dice «Ajuste Banco Central revisado»
+- **WHEN** el Banco Central revisa su serie de exportaciones de fruta
+- **THEN** no se reentrena: esa serie ya no se descarga ni forma parte de la huella
+
+#### Scenario: Revisión de ODEPA
+- **WHEN** no hay meses nuevos de Aduanas ni del complemento, pero ODEPA corrigió el valor final de meses pasados más allá de la tolerancia
+- **THEN** reconstruye y re-entrena, y el registro dice «Ajuste ODEPA revisado»
 
 #### Scenario: Mes adelantado por ODEPA
 - **WHEN** el Boletín de fruta trae un mes que Aduanas aún no publica

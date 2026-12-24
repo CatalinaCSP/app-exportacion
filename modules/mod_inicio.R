@@ -17,7 +17,6 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
                                        ns("ir"), jsonlite::toJSON(especie, auto_unbox = TRUE))
   v <- obj$validacion
   desde <- lubridate::year(min(hist$mes))
-  firme <- pct_firme_reciente(hist)
 
   # Cifras que respaldan el servicio
   cifra <- function(valor, texto, detalle = NULL) {
@@ -67,17 +66,14 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
           if (sin_f) "—" else tagList(span(class = "unidad", "US$"), fmt_num(r$p50), span(class = "unidad", "/kg"))),
       delta,
       div(class = "fruta-grafico", sparkline_svg(h, f, col, r$mes)),
-      # Cómo se obtiene el precio: ajustado con el valor final del Banco Central o,
-      # si no hay serie y se vende en consignación, declarado y provisorio
+      # Cómo se obtiene el precio: ajustado con el valor final de ODEPA o declarado,
+      # con el rango calibrado contra el valor final
       if (especie_entrena_ajustado(r$especie)) div(
         class = "fruta-nota fruta-nota-ajustada", title = texto_ajuste_estimacion(r$especie),
-        "FOB ajustado · valor final Banco Central")
+        "FOB ajustado · valor final ODEPA")
       else if (especie_ajustada(r$especie)) div(
         class = "fruta-nota", title = texto_ajuste_estimacion(r$especie),
-        "Valor central declarado · rango según valor final")
-      else if (en_consignacion(r$especie, firme)) div(
-        class = "fruta-nota", title = texto_consignacion(r$especie, firme),
-        paste0("FOB declarado provisorio · ", fmt_num(100 * firme[[r$especie]], 0), "% a firme")),
+        "Valor central declarado · rango según valor final"),
       div(class = "fruta-pie",
           if (!sin_f) span(if (r$incierto) "Rango muy incierto" else paste0("Rango ", fmt_num(r$p10), "–", fmt_num(r$p90))),
           span(class = "fruta-ver", "Ver detalle →")))
@@ -96,7 +92,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       tags$p(class = "hero-texto",
              "Compartimos con nuestros productores y clientes el precio FOB de referencia de cada fruta,",
              "por mercado y mes, con un rango probable para planificar la temporada. Basado en el FOB",
-             "de Aduanas desde", paste0(desde, ","), "ajustado con el valor final que registra el Banco Central,",
+             "de Aduanas desde", paste0(desde, ","), "ajustado con el valor final que registra ODEPA,",
              "y comparado con lo que se publicó después."),
       div(class = "hero-botones",
           boton_contacto("Contáctanos", "boton boton-naranja"),
@@ -116,9 +112,8 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       tags$p(class = "nota nota-centro",
              paste0(texto_datos_hasta(hist), ". Línea continua: precio FOB observado; ",
                     "punteada y banda: referencia y rango probable (8 de cada 10 casos). «Ajustado»: FOB corregido con el ",
-                    "valor final que registra el Banco Central (los últimos meses son provisorios). «Valor central declarado»: ",
+                    "valor final que registra ODEPA en cada mercado (los últimos meses, con un ajuste típico). «Valor central declarado»: ",
                     "el precio sigue lo declarado en Aduanas y el rango, calibrado contra el valor final, es más ancho. ",
-                    "«Declarado provisorio»: fruta sin serie en el Banco Central que se vende en consignación. ",
                     "No se estiman los meses de envíos marginales (menos del ", VISIBLE$frac_peak * 100, "% del volumen del mes peak). ",
                     "Son estimaciones de referencia, no garantizan un precio y no anticipan quiebres bruscos de mercado."))),
 
