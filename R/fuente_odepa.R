@@ -233,3 +233,35 @@ escribir_si_cambia <- function(d, archivo, etiqueta = NULL) {
                                   nrow(d), " filas)")
   invisible(cambia)
 }
+
+# Premio típico de cada variedad frente a su especie para `mercado` y el mes objetivo `mes`
+# (pestaña Estimación, «Referencia por variedad»): mediana del cociente precio de la
+# variedad / precio de toda la especie en ese mercado, en el mismo mes del año de los 3
+# años previos, solo meses con valor final (no provisorios) y con al menos
+# LIMPIEZA$kilos_min_mes de la variedad. Si el mercado no tiene ninguno, el de todos los
+# mercados juntos. Devuelve variedad, premio y fuente («este mercado» o «todos los
+# mercados»); las variedades sin premio no aparecen.
+premio_variedad <- function(var, especie, mercado, mes) {
+  vacio <- data.frame(variedad = character(0), premio = numeric(0), fuente = character(0))
+  if (is.null(var)) return(vacio)
+  mes <- as.Date(mes)
+  x <- var[var$especie == especie & !var$provisorio & var$fob > 0 &
+             lubridate::month(var$mes) == lubridate::month(mes) &
+             var$mes < mes & var$mes >= mes %m-% months(36), ]
+  if (nrow(x) == 0) return(vacio)
+  cocientes <- function(d) {
+    esp <- d |> dplyr::group_by(mes) |> dplyr::summarise(p_esp = sum(fob) / sum(kilos), .groups = "drop")
+    d |>
+      dplyr::group_by(variedad, mes) |>
+      dplyr::summarise(kilos = sum(kilos), fob = sum(fob), .groups = "drop") |>
+      dplyr::filter(kilos >= LIMPIEZA$kilos_min_mes) |>
+      dplyr::left_join(esp, by = "mes") |>
+      dplyr::group_by(variedad) |>
+      dplyr::summarise(premio = stats::median((fob / kilos) / p_esp), .groups = "drop")
+  }
+  en_mercado <- cocientes(x[x$mercado == mercado, ])
+  en_todos <- cocientes(x)
+  en_todos <- en_todos[!en_todos$variedad %in% en_mercado$variedad, ]
+  rbind(data.frame(variedad = en_mercado$variedad, premio = en_mercado$premio, fuente = rep("este mercado", nrow(en_mercado))),
+        data.frame(variedad = en_todos$variedad, premio = en_todos$premio, fuente = rep("todos los mercados", nrow(en_todos))))
+}

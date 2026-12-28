@@ -22,6 +22,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
       width = 9,
       uiOutput(ns("aviso")),
       uiOutput(ns("tarjetas")),
+      uiOutput(ns("variedades")),
       div(class = "panel-grafico",
           tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
           tags$p(class = "nota", "Línea continua: precio FOB observado (ajustado con el valor final de ODEPA en kiwi, manzana, pera, palta, mandarina y durazno; declarado en el resto). Línea punteada y banda:",
@@ -39,7 +40,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
   )
 }
 
-mod_prediccion_server <- function(id, hist, obj, pronosticos) {
+mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
   moduleServer(id, function(input, output, session) {
     ultimo_mes <- max(hist$mes)
     meses_futuros <- seq(ultimo_mes %m+% months(1), by = "month", length.out = 15)
@@ -200,6 +201,53 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos) {
         "A más de un mes de hoy, la estimación rinde parecido a suponer el precio del año anterior:",
         "úsala como precio de referencia, no como pronóstico.")))
       if (length(avisos)) div(class = "aviso aviso-info", lapply(avisos, function(a) div(a)))
+    })
+
+    # Referencia por variedad: valor central de la especie × premio típico de cada variedad
+    # (premio_variedad()), para las variedades con envíos al mercado en los últimos 36 meses,
+    # por volumen y con «Otras variedades» al final. NULL si no corresponde mostrarla.
+    referencia_variedades <- reactive({
+      if (is.null(var) || defectos()$sin_estimacion) return(NULL)
+      p <- escenario()
+      if (p$especie %in% SIN_VARIEDAD) return(NULL)
+      ult <- max(var$mes)
+      v <- var[var$especie == p$especie & var$mercado == p$mercado & var$mes > ult %m-% months(36), ]
+      if (nrow(v) == 0) return(NULL)
+      k <- sort(tapply(v$kilos, v$variedad, sum), decreasing = TRUE)
+      orden <- c(setdiff(names(k), OTRAS_VARIEDADES), intersect(OTRAS_VARIEDADES, names(k)))
+      pr <- premio_variedad(var, p$especie, p$mercado, p$mes)
+      pr <- pr[pr$variedad %in% orden, ]
+      if (nrow(pr) == 0) return(NULL)
+      pr <- pr[order(match(pr$variedad, orden)), ]
+      pr$precio <- p$p50 * pr$premio
+      pr
+    })
+
+    output$variedades <- renderUI({
+      r <- referencia_variedades()
+      if (is.null(r)) return(NULL)
+      p <- escenario()
+      filas <- lapply(seq_len(nrow(r)), function(i) {
+        d <- round((r$premio[i] - 1) * 100)
+        tags$tr(tags$td(r$variedad[i]),
+                tags$td(class = "num", paste0(if (d > 0) "+" else if (d < 0) "−" else "", abs(d), "%")),
+                tags$td(r$fuente[i]),
+                tags$td(class = "num", paste0("US$ ", fmt_num(r$precio[i]), "/kg")))
+      })
+      div(class = "panel-grafico",
+          tags$h4("Referencia por variedad"),
+          tags$table(class = "table table-sm tabla-variedades",
+                     tags$thead(tags$tr(tags$th("Variedad"), tags$th(class = "num", "Premio frente a la especie"),
+                                        tags$th("Premio de"), tags$th(class = "num", "Precio de referencia"))),
+                     tags$tbody(filas)),
+          tags$p(class = "nota",
+                 paste0("Referencia, no una estimación validada por variedad: el valor central de ", tolower(p$especie),
+                        " (US$ ", fmt_num(p$p50), "/kg) por cuánto más o menos se pagó cada variedad frente a toda la ",
+                        tolower(p$especie), " en ", MESES_NOMBRE[lubridate::month(p$mes)], " de los 3 años anteriores (valor final de ODEPA, ",
+                        "meses con al menos 20 t). «Todos los mercados»: la variedad no tiene esa historia en este mercado. ",
+                        "El rango probable es el de la especie."),
+                 if (identical(p$especie, "Uva de mesa"))
+                   "«Otras variedades» incluye las variedades nuevas, que el código arancelario no distingue."))
     })
 
     output$tarjetas <- renderUI({

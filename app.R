@@ -194,7 +194,9 @@ construir_ui <- function(e) {
         tags$li("La estimación es un promedio por especie: no distingue variedad, calibre ni calidad. El Histórico",
                 "muestra el precio por variedad donde el código arancelario la distingue (manzana, pera, uva,",
                 "durazno y nectarín, mandarina y clementina, y orgánico en arándano y kiwi); no en cereza, ciruela,",
-                "limón ni palta, ni por calibre."),
+                "limón ni palta, ni por calibre. En esas mismas frutas, la Estimación agrega una referencia por",
+                "variedad: el valor central de la especie por cuánto más o menos se pagó cada variedad en ese",
+                "mercado y mes en los 3 años anteriores. No es una estimación validada por variedad."),
         tags$li("El rango probable (8 de cada 10 casos en las pruebas) refleja la variación histórica; no anticipa shocks nuevos",
                 "(aranceles, problemas sanitarios, fletes)."))
     ))
@@ -211,7 +213,7 @@ server <- function(input, output, session) {
   e <- cargar_estado()
   if (is.null(e)) return(invisible())
   mod_inicio_server("inicio")
-  mod_prediccion_server("pred", e$hist, e$obj, e$pronosticos)
+  mod_prediccion_server("pred", e$hist, e$obj, e$pronosticos, e$var)
   mod_historico_server("hist", e$hist, e$imp, e$var)
   mod_modelo_server("modelo", e$obj)
 }
