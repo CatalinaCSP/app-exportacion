@@ -385,3 +385,8 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 
 /* Nota bajo los filtros del Histórico (precio ajustado o declarado) */
 .nota-filtros { margin: -6px 4px 14px; }
+
+/* Referencia por variedad (pestaña Estimación) */
+.tabla-variedades { margin-bottom: 0.5rem; }
+.tabla-variedades th, .tabla-variedades td { padding: 0.45rem 0.6rem; }
+.tabla-variedades .num { text-align: right; font-variant-numeric: tabular-nums; }

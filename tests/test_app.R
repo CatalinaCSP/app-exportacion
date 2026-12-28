@@ -273,6 +273,51 @@ testServer(mod_historico_server, args = list(hist = hist, imp = imp, var = NULL)
 })
 cat("variedades ok:", nrow(var), "filas hasta", fmt_mes(ult_var), "\n")
 
+# Premio típico por variedad (Estimación, «Referencia por variedad») --------------------
+fila_var <- function(variedad, mercado, mes, kilos, fob, provisorio = FALSE)
+  data.frame(especie = "Manzana", variedad, mercado, mes = as.Date(mes), kilos, fob, provisorio)
+# Granny vale 1,10, 1,20 y 1,15 veces la manzana en marzo de los 3 años previos; Gala es el resto
+pv <- do.call(rbind, lapply(1:3, function(i) {
+  f <- c(1.10, 1.20, 1.15)[i]; m <- sprintf("%d-03-01", 2023 + i)
+  rbind(fila_var("Granny Smith", "Estados Unidos", m, 1e5, 1e5 * f), fila_var("Royal Gala", "Estados Unidos", m, 1e5, 1e5 * (2 - f)))
+}))
+pv <- rbind(pv,
+  fila_var("Granny Smith", "Estados Unidos", "2026-02-01", 1e5, 9e5),                     # otro mes: no entra
+  fila_var("Fuji", "Estados Unidos", "2026-03-01", 1e4, 1e4),                             # menos de 20 t: no entra (a 1 US$/kg, no mueve la especie)
+  fila_var("Fuji", "Estados Unidos", "2025-03-01", 1e5, 1e5, provisorio = TRUE),          # provisorio: no entra
+  fila_var("Fuji", "Brasil", "2025-03-01", 1e5, 2e5), fila_var("Royal Gala", "Brasil", "2025-03-01", 1e5, 1e5),
+  fila_var("Granny Smith", "Estados Unidos", "2022-03-01", 1e5, 9e5))                     # más de 3 años: no entra
+pm <- premio_variedad(pv, "Manzana", "Estados Unidos", "2027-03-01")
+g <- pm[pm$variedad == "Granny Smith", ]
+stopifnot(nrow(g) == 1, isTRUE(all.equal(g$premio, 1.15)), g$fuente == "este mercado")
+# Fuji no tiene marzo válido en Estados Unidos: usa todos los mercados (mar-2025: Fuji 2 US$/kg; manzana 5 / 4 = 1,25)
+fj <- pm[pm$variedad == "Fuji", ]
+stopifnot(nrow(fj) == 1, fj$fuente == "todos los mercados", isTRUE(all.equal(fj$premio, 2 / 1.25)))
+stopifnot(nrow(premio_variedad(pv, "Manzana", "Estados Unidos", "2027-07-01")) == 0, nrow(premio_variedad(NULL, "Manzana", "Estados Unidos", "2027-03-01")) == 0)
+
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos, var = var), {
+  session$setInputs(especie = "Manzana")
+  mm <- hist |> filter(especie == "Manzana") |> count(mercado, wt = kilos, sort = TRUE) |> pull(mercado)
+  mes_def <- mes_destacado(pronosticos[pronosticos$especie == "Manzana" & pronosticos$mercado == mm[1], ])
+  session$setInputs(mercado = mm[1], mes = as.character(mes_def)); session$elapse(1000)
+  r <- referencia_variedades()
+  stopifnot(!is.null(r), nrow(r) >= 3, isTRUE(all.equal(r$precio, escenario()$p50 * r$premio)),
+            !OTRAS_VARIEDADES %in% r$variedad[-nrow(r)])                                    # «Otras» al final
+  ht <- as.character(output$variedades$html)
+  stopifnot(grepl("Referencia por variedad", ht), grepl("Royal Gala", ht), grepl("el rango probable es el de la especie", ht, ignore.case = TRUE))
+  session$setInputs(especie = "Uva de mesa"); mu <- hist |> filter(especie == "Uva de mesa") |> count(mercado, wt = kilos, sort = TRUE) |> pull(mercado)
+  mes_u <- mes_destacado(pronosticos[pronosticos$especie == "Uva de mesa" & pronosticos$mercado == mu[1], ])
+  session$setInputs(mercado = mu[1], mes = as.character(mes_u)); session$elapse(1000)
+  stopifnot(grepl("variedades nuevas", as.character(output$variedades$html)))
+  session$setInputs(especie = "Cereza", mercado = "China"); session$elapse(1000)
+  stopifnot(is.null(referencia_variedades()))
+})
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Manzana", mercado = "Estados Unidos"); session$elapse(1000)
+  stopifnot(is.null(referencia_variedades()))
+})
+cat("referencia por variedad ok\n")
+
 testServer(mod_modelo_server, args = list(obj = obj), {
   invisible(output$resumen); invisible(output$por_plazo); invisible(output$dispersion)
   invisible(output$importancia); invisible(output$por_especie)

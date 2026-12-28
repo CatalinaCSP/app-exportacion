@@ -130,6 +130,15 @@ y las que no llegan a 1% del volumen de su especie (`VARIEDAD_MIN`) van a «Otra
 en uva es ~64% del volumen e incluye las variedades nuevas. Los últimos 6 meses del boletín son
 provisorios (aún sin IVV). El calibre no está en ningún código.
 
+En la pestaña Estimación, la tabla «Referencia por variedad» multiplica el valor central de la
+especie por el premio típico de cada variedad (`premio_variedad()`): la mediana del cociente
+precio de la variedad / precio de la especie en ese mercado, en el mismo mes de los 3 años
+previos, con valor final y al menos 20 t; si el mercado no tiene esa historia, el de todos los
+mercados. Probado en dic-2026 (cociente, desde 2019, ponderado por kilos): sin premio el error
+es 6,4% y con él 5,6% (arándano orgánico 20% → 11%, Red Globe 13% → 8%). Se descartó una
+estimación completa por variedad con rango propio: contra el precio de cada variedad bajaba el
+error solo de 18,8% a 18,2% y su rango contenía ~77% de los casos, no 80%.
+
 Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
 período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses
 que tienen ambas fuentes, los kilos son exactamente los de Aduanas y el FOB coincide en los
