@@ -22,3 +22,14 @@ La pestaña SHALL mostrar el error por plazo desde hoy del modelo y de los dos m
 #### Scenario: Todas las estimaciones en el gráfico
 - **WHEN** la validación tiene más de mil estimaciones del mes actual y siguiente
 - **THEN** el gráfico de precio real contra estimado muestra todas, y al pasar el mouse por un punto se ven la especie, el mercado, el mes y ambos precios en formato chileno
+
+### Requirement: Sesgo por especie
+La tabla «Error por especie» de la pestaña Modelo SHALL tener la columna «Valor central frente al valor final», con la mediana de la diferencia y, en las especies con sesgo, de qué lado suele quedar (por ejemplo «−11%, suele quedar bajo»). Sin historial, la columna MUST NOT aparecer.
+
+#### Scenario: Ciruela
+- **WHEN** el usuario abre la pestaña Modelo
+- **THEN** la fila de ciruela dice «−11%, suele quedar bajo»
+
+#### Scenario: Modelo sin historial
+- **WHEN** el modelo guardado no trae historial
+- **THEN** la tabla no tiene esa columna

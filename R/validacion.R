@@ -136,6 +136,20 @@ historial_estimaciones <- function(bt, min_origenes = 12) {
   h[, c("especie", "mercado", "mes", "origen", "p10", "p50", "p90", "fob_kg", "kilos")]
 }
 
+# Sesgo del valor central por especie, con el historial de estimaciones -------------------------
+# mediana de (valor central / valor final - 1) y fracción bajo el valor final. lado: «bajo» o
+# «sobre» si al menos `min_lado` de las estimaciones quedan de ese lado y la mediana se aleja
+# `min_mediana` o más; NA si no hay sesgo claro. En dic-2026: uva, ciruela y kiwi, «bajo».
+sesgo_especie <- function(historial, min_lado = 2 / 3, min_mediana = 0.05) {
+  if (is.null(historial) || nrow(historial) == 0) return(NULL)
+  s <- historial |> dplyr::group_by(especie) |>
+    dplyr::summarise(n = dplyr::n(), mediana = stats::median(p50 / fob_kg - 1),
+                     frac_bajo = mean(p50 < fob_kg), .groups = "drop")
+  s$lado <- ifelse(s$frac_bajo >= min_lado & s$mediana <= -min_mediana, "bajo",
+                   ifelse(1 - s$frac_bajo >= min_lado & s$mediana >= min_mediana, "sobre", NA_character_))
+  as.data.frame(s)
+}
+
 # Resumen para mostrar en el dashboard
 resumen_validacion <- function(bt) {
   pond <- function(e, w) sum(e * w) / sum(w) * 100

@@ -114,10 +114,18 @@ mod_modelo_server <- function(id, obj) {
 
     output$por_especie <- renderTable({
       req(v)
-      v$por_especie |>
+      t <- v$por_especie |>
         dplyr::transmute(Especie = especie, Estimaciones = fmt_num(n, 0),
                          `Error del modelo` = pct(error),
                          `Error con el precio del año anterior` = pct(error_anio_anterior))
-    }, striped = TRUE, align = "lrrr")
+      s <- sesgo_especie(v$historial)
+      if (!is.null(s)) {
+        i <- match(t$Especie, s$especie)
+        t$`Valor central frente al valor final` <- ifelse(is.na(i), "", paste0(
+          ifelse(s$mediana[i] < 0, "−", "+"), fmt_num(abs(s$mediana[i]) * 100, 0), "%",
+          ifelse(is.na(s$lado[i]), "", paste(", suele quedar", s$lado[i]))))
+      }
+      t
+    }, striped = TRUE, align = function() if (is.null(sesgo_especie(v$historial))) "lrrr" else "lrrrr")
   })
 }

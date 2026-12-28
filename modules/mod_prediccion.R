@@ -65,6 +65,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
       f
     }
     p12_tab <- precios_anio_anterior(hist)
+    sesgos <- sesgo_especie(obj$validacion$historial)
 
     # Mercado vigente. Al cambiar la especie se fija aquí mismo el nuevo mercado,
     # sin esperar a que el navegador devuelva el selector actualizado: así el gráfico
@@ -194,6 +195,15 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
       avisos <- list()
       if (especie_ajustada(input$especie)) {
         avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_ajuste_estimacion(input$especie))))
+      }
+      sg <- if (!is.null(sesgos)) sesgos[sesgos$especie == input$especie & !is.na(sesgos$lado), ]
+      if (!is.null(sg) && nrow(sg) == 1) {
+        frac <- if (sg$lado == "bajo") sg$frac_bajo else 1 - sg$frac_bajo
+        avisos <- c(avisos, list(tags$span(
+          "En las pruebas, el valor central de", tags$b(tolower(input$especie)), "quedó", tags$b(paste(sg$lado, "el valor final")),
+          paste0(round(frac * 10), " de cada 10 veces, en mediana ", fmt_num(abs(sg$mediana) * 100, 0),
+                 "%: es más probable que el precio final quede ", if (sg$lado == "bajo") "sobre" else "bajo", " esta cifra que ",
+                 if (sg$lado == "bajo") "bajo" else "sobre", " ella."))))
       }
       err <- error_tipico(obj$validacion, input$especie, mercado_sel())
       if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(
