@@ -64,7 +64,8 @@ Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
   nacional del Banco Central: 14,7%; no comparar cifras de una vara con la otra.)
 - Ya probado y descartado, no repetir sin una idea nueva: Año Nuevo Chino, volumen supuesto
   con tendencia o último año, volumen de la competencia UE (Eurostat) como variable,
-  variación interanual del último precio, valor final en las 11 especies (cereza empeora).
+  variación interanual del último precio, valor final en las 11 especies (cereza empeora), valor final en uva o en ciruela por separado
+  (error igual; corrige el sesgo del valor central pero en uva baja la cobertura).
 - No hay una idea en curso. Ajustar con el valor final de ODEPA por mercado ya se incorporó
   (dic-2026).
 - Contexto clave: el FOB de los DUS es provisorio (la fruta va en consignación). El valor
