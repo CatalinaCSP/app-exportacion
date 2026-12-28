@@ -220,6 +220,16 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
   .row > .col-sm-3, .row > .col-sm-9 { flex: 0 0 100%; max-width: 100%; }
   .well { position: static; margin-bottom: 20px; }
 }
+/* Celulares: la marca y el botón del menú caben en la barra (antes la página se salía 40 px) */
+@media (max-width: 575.98px) {
+  .navbar .container-fluid { padding-left: 14px; padding-right: 14px; flex-wrap: nowrap; }
+  .navbar .navbar-brand { margin-right: 8px; min-width: 0; }
+  .marca { gap: 8px; }
+  .marca-texto small { display: none; }
+  .navbar-collapse { flex-basis: 100%; }
+  .navbar .container-fluid { flex-wrap: wrap; }
+  .tab-content > .tab-pane { padding: 0 4px; }
+}
 
 /* Íconos de fruta ---------------------------------------------------------------------- */
 .icono-fruta {
@@ -397,3 +407,8 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 
 /* Lo que estimamos vs lo que pasó (Estimación) */
 .historial-resumen { font-size: 0.95rem; margin: 4px 0 8px; }
+
+/* Tablas anchas: en pantallas chicas se desplazan dentro del panel en vez de salirse */
+.tabla-desplazable { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-variedades .precio { white-space: nowrap; }
+.marca-nota { color: var(--texto-2); margin-left: 1px; }

@@ -194,26 +194,22 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
       # Avisos de confiabilidad, según la validación realista (pestaña Modelo)
       avisos <- list()
       if (especie_ajustada(input$especie)) {
-        avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_ajuste_estimacion(input$especie))))
+        avisos <- c(avisos, list(tags$span(tags$b(paste0(input$especie, ":")), texto_ajuste_corto(input$especie))))
       }
       sg <- if (!is.null(sesgos)) sesgos[sesgos$especie == input$especie & !is.na(sesgos$lado), ]
       if (!is.null(sg) && nrow(sg) == 1) {
         frac <- if (sg$lado == "bajo") sg$frac_bajo else 1 - sg$frac_bajo
         avisos <- c(avisos, list(tags$span(
-          "En las pruebas, el valor central de", tags$b(tolower(input$especie)), "quedó", tags$b(paste(sg$lado, "el valor final")),
-          paste0(round(frac * 10), " de cada 10 veces, en mediana ", fmt_num(abs(sg$mediana) * 100, 0),
-                 "%: es más probable que el precio final quede ", if (sg$lado == "bajo") "sobre" else "bajo", " esta cifra que ",
-                 if (sg$lado == "bajo") "bajo" else "sobre", " ella."))))
+          "En las pruebas el valor central quedó", tags$b(paste(sg$lado, "el valor final")),
+          paste0(round(frac * 10), " de cada 10 veces (mediana ", fmt_num(abs(sg$mediana) * 100, 0), "%)."))))
       }
       err <- error_tipico(obj$validacion, input$especie, mercado_sel())
       if (error_alto(input$especie, mercado_sel())) avisos <- c(avisos, list(tags$span(
-        "En las pruebas, el error típico para", tags$b(tolower(input$especie), "a", mercado_sel()),
-        paste0("fue de ±", fmt_num(err, 0), "%, más que el promedio de ±", fmt_num(obj$validacion$por_plazo$modelo[2], 0),
-               "%: este mercado ha tenido cambios bruscos y la estimación es menos confiable."))))
+        tags$b(paste0("Mercado más incierto:")),
+        paste0("error típico de ±", fmt_num(err, 0), "% en este mercado (promedio ±", fmt_num(obj$validacion$por_plazo$modelo[2], 0), "%)."))))
       hoy <- lubridate::floor_date(Sys.Date(), "month")
       if (nzchar(input$mes) && as.Date(input$mes) > hoy %m+% months(1)) avisos <- c(avisos, list(tags$span(
-        "A más de un mes de hoy, la estimación rinde parecido a suponer el precio del año anterior:",
-        "úsala como precio de referencia, no como pronóstico.")))
+        "A más de un mes de hoy, úsala como referencia: rinde parecido al precio del año anterior.")))
       if (length(avisos)) div(class = "aviso aviso-info", lapply(avisos, function(a) div(a)))
     })
 
@@ -244,21 +240,21 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
       filas <- lapply(seq_len(nrow(r)), function(i) {
         d <- round((r$premio[i] - 1) * 100)
         tags$tr(tags$td(r$variedad[i]),
-                tags$td(class = "num", paste0(if (d > 0) "+" else if (d < 0) "−" else "", abs(d), "%")),
-                tags$td(r$fuente[i]),
-                tags$td(class = "num", paste0("US$ ", fmt_num(r$precio[i]), "/kg")))
+                tags$td(class = "num", paste0(if (d > 0) "+" else if (d < 0) "−" else "", abs(d), "%"),
+                        if (r$fuente[i] == "todos los mercados") tags$span(class = "marca-nota", title = "Premio de todos los mercados", "*")),
+                tags$td(class = "num precio", paste0("US$ ", fmt_num(r$precio[i]), "/kg")))
       })
       div(class = "panel-grafico",
           tags$h4("Referencia por variedad"),
-          tags$table(class = "table table-sm tabla-variedades",
-                     tags$thead(tags$tr(tags$th("Variedad"), tags$th(class = "num", "Premio frente a la especie"),
-                                        tags$th("Premio de"), tags$th(class = "num", "Precio de referencia"))),
-                     tags$tbody(filas)),
+          div(class = "tabla-desplazable", tags$table(class = "table table-sm tabla-variedades",
+                     tags$thead(tags$tr(tags$th("Variedad"), tags$th(class = "num", "Premio"),
+                                        tags$th(class = "num", "Precio de referencia"))),
+                     tags$tbody(filas))),
           tags$p(class = "nota",
                  paste0("Referencia, no una estimación validada por variedad: el valor central de ", tolower(p$especie),
                         " (US$ ", fmt_num(p$p50), "/kg) por cuánto más o menos se pagó cada variedad frente a toda la ",
                         tolower(p$especie), " en ", MESES_NOMBRE[lubridate::month(p$mes)], " de los 3 años anteriores (valor final de ODEPA, ",
-                        "meses con al menos 20 t). «Todos los mercados»: la variedad no tiene esa historia en este mercado. ",
+                        "meses con al menos 20 t). Premio frente a toda la especie; con *, de todos los mercados, porque la variedad no tiene esa historia en este. ",
                         "El rango probable es el de la especie."),
                  if (identical(p$especie, "Uva de mesa"))
                    "«Otras variedades» incluye las variedades nuevas, que el código arancelario no distingue."))

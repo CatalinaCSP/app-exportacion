@@ -93,7 +93,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       div(class = "hero-etiqueta", "Fruta fresca de Chile para el mundo"),
       tags$h1("Del huerto chileno", tags$br(), span(class = "texto-degradado", "a cada mercado del mundo")),
       tags$p(class = "hero-texto",
-             "Compartimos con nuestros productores y clientes el precio FOB de referencia de cada fruta,",
+             "El precio FOB de referencia de cada fruta,",
              "por mercado y mes, con un rango probable para planificar la temporada. Basado en el FOB",
              "de Aduanas desde", paste0(desde, ","), "ajustado con el valor final que registra ODEPA,",
              "y comparado con lo que se publicó después."),
@@ -123,7 +123,7 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
     # Servicios
     div(class = "seccion-inicio",
       div(class = "seccion-cabecera",
-          div(class = "seccion-etiqueta", "Para nuestros productores"),
+          div(class = "seccion-etiqueta", "Para productores y exportadores"),
           tags$h2("Información para planificar cada temporada")),
       div(class = "grilla-servicios",
         servicio(svg('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'),

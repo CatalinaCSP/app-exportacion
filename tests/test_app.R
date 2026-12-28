@@ -377,7 +377,7 @@ stopifnot(all(c("Uva de mesa", "Ciruela") %in% sg$especie[sg$lado %in% "bajo"]),
 testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
   session$setInputs(especie = "Uva de mesa"); mu <- mercados_de[["Uva de mesa"]]
   session$setInputs(mercado = mu[1], mes = as.character(mes_destacado(pronostico_de("Uva de mesa", mu[1])))); session$elapse(1000)
-  stopifnot(grepl("<b>bajo el valor final</b>\\s+7 de cada 10 veces, en mediana 11%", as.character(output$aviso$html)))
+  stopifnot(grepl("<b>bajo el valor final</b>\\s+7 de cada 10 veces \\(mediana 11%\\)", as.character(output$aviso$html)))
   session$setInputs(especie = "Manzana"); mm <- mercados_de[["Manzana"]]
   session$setInputs(mercado = mm[1], mes = as.character(mes_destacado(pronostico_de("Manzana", mm[1])))); session$elapse(1000)
   stopifnot(!grepl("el valor final</b>", as.character(output$aviso$html), fixed = TRUE))
@@ -389,6 +389,21 @@ testServer(mod_modelo_server, args = list(obj = obj_sin), {
   stopifnot(!grepl("Valor central frente al valor final", output$por_especie))
 })
 cat("sesgo por especie ok\n")
+
+# Ajustes de lectura: avisos cortos, asterisco en la referencia por variedad, portada sin «nuestros»
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos, var = var), {
+  session$setInputs(especie = "Uva de mesa"); mu <- mercados_de[["Uva de mesa"]]
+  session$setInputs(mercado = mu[1], mes = as.character(mes_destacado(pronostico_de("Uva de mesa", mu[1])))); session$elapse(1000)
+  av <- gsub("<[^>]+>", " ", as.character(output$aviso$html))
+  palabras <- lengths(strsplit(trimws(gsub("\\s+", " ", av)), " "))
+  stopifnot(palabras < 90, !grepl("nadie la anticipa", av))
+  r <- referencia_variedades(); ht <- as.character(output$variedades$html)
+  stopifnot(!grepl("<th>Premio de</th>", ht, fixed = TRUE),
+            sum(gregexpr('class="marca-nota"', ht, fixed = TRUE)[[1]] > 0) == sum(r$fuente == "todos los mercados"))
+})
+ui_ini <- as.character(mod_inicio_ui("inicio", hist, obj, pronosticos))
+stopifnot(!grepl("nuestros", ui_ini, ignore.case = TRUE), grepl("Para productores y exportadores", ui_ini))
+cat("ajustes de lectura ok\n")
 
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
