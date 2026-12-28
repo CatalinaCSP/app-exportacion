@@ -412,3 +412,16 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .tabla-desplazable { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tabla-variedades .precio { white-space: nowrap; }
 .marca-nota { color: var(--texto-2); margin-left: 1px; }
+
+/* Calculadora de retorno (opcional, plegable) */
+.calculadora > summary { cursor: pointer; list-style: none; }
+.calculadora > summary::-webkit-details-marker { display: none; }
+.calculadora > summary h4 { display: inline; }
+.calculadora > summary::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--acento); transition: transform 0.15s; }
+.calculadora[open] > summary::before { transform: rotate(90deg); }
+.calculadora[open] > summary { margin-bottom: 8px; }
+.calculadora-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 16px; align-items: end; }
+.retorno { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.retorno-fila { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; border-radius: 10px;
+                background: var(--acento-suave); font-variant-numeric: tabular-nums; }
+.retorno-fila b { white-space: nowrap; }

@@ -144,6 +144,13 @@ Precio por caja: Inicio y Estimación muestran, junto al US$/kg, el equivalente 
 (`CAJA_KG` en `R/config.R`); en Estimación el usuario puede cambiarlo. No se mide en los datos:
 los DUS no traen las cajas por ítem (los bultos van en un anexo aparte, por declaración).
 
+Calculadora de retorno (opcional, plegable, en Estimación; `retorno_productor()` en
+[R/retorno.R](R/retorno.R)): del FOB al retorno por caja, por kilo exportado y por kilo entregado
+(con el % exportable), en US$ y en pesos con el último dólar observado. Las casillas de costos
+vienen vacías a propósito: comisión, materiales, packing, frío y flete cambian mucho entre
+exportadoras, packings, calibres y variedades, y no hay datos públicos. Sin costos no muestra
+retorno.
+
 Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
 período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses
 que tienen ambas fuentes, los kilos son exactamente los de Aduanas y el FOB coincide en los

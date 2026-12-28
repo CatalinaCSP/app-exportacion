@@ -201,6 +201,8 @@ construir_ui <- function(e) {
         tags$li("Todo se estima por kilo neto. El precio por caja es ese valor por los kilos de la caja: en Inicio,",
                 "el formato más común de cada especie (cereza 5 kg, uva 8,2 kg, manzana y pera 18 kg, arándano 1,5 kg);",
                 "en Estimación se puede poner otro. Aduanas no informa las cajas de cada envío, así que el peso es una referencia."),
+        tags$li("La calculadora de retorno de Estimación es opcional y no trae costos: se usa con los de la propia liquidación.",
+                "El FOB de la app es un promedio de todos los calibres; el resultado no reemplaza la liquidación."),
         tags$li("El rango probable (8 de cada 10 casos en las pruebas) refleja la variación histórica; no anticipa shocks nuevos",
                 "(aranceles, problemas sanitarios, fletes)."))
     ))
