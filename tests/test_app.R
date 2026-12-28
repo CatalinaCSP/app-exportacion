@@ -318,6 +318,26 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
 })
 cat("referencia por variedad ok\n")
 
+# Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
+f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
+err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)
+err_vacio <- tryCatch(revisar_descarga(list(), f_vacio, 200, "u"), error = conditionMessage)
+stopifnot(identical(err_bloqueo, MENSAJE_BLOQUEO), grepl("^el archivo llegó vacío", err_vacio),
+          isTRUE(revisar_descarga(list(), f_lleno, 200, "u")))
+unlink(c(f_vacio, f_lleno))
+# Un mes cargado a mano (con otro nombre de archivo) cuenta como guardado y no se vuelve a bajar
+tmp_adu <- tempfile(); dir.create(tmp_adu)
+utils::write.csv(data.frame(mes = "2026-11-01", especie = "Cereza", pais = "CHINA", kilos_firme = 0, kilos = 1, fob = 1,
+                            registros = 1, archivo = "exportaciones-noviembre-2026.rar"),
+                 file.path(tmp_adu, "exportaciones-noviembre-2026.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+stopifnot(identical(meses_aduanas_guardados(tmp_adu), "2026-11"), "2026-10" %in% meses_aduanas_guardados())
+unlink(tmp_adu, recursive = TRUE)
+la <- readLines("scripts/actualizar_todo.R", encoding = "UTF-8")
+stopifnot(any(grepl("Aduanas no disponible", la[grepl("^MENSAJES_AL_REGISTRO", la)], fixed = TRUE)))
+fa <- readLines("R/fuente_aduanas.R", encoding = "UTF-8")
+stopifnot(any(grepl('message("Aduanas no disponible: "', fa, fixed = TRUE)))
+cat("aduanas bloqueada ok\n")
+
 testServer(mod_modelo_server, args = list(obj = obj), {
   invisible(output$resumen); invisible(output$por_plazo); invisible(output$dispersion)
   invisible(output$importancia); invisible(output$por_especie)

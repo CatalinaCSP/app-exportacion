@@ -169,9 +169,12 @@ descargar_aduanas <- function(anios, guardar_rar = FALSE) {
   cat_ <- catalogo_aduanas(anios)
   if (nrow(cat_) == 0) stop("No encontré archivos de Aduanas para ", paste(anios, collapse = ", "))
   message("Aduanas: ", nrow(cat_), " archivos mensuales en el catálogo")
+  # Meses ya guardados, también los procesados a mano con otro nombre de archivo
+  ya <- meses_aduanas_guardados()
   for (k in seq_len(nrow(cat_))) {
     nombre <- sprintf("aduanas_%d_%02d.csv", cat_$anio[k], cat_$mes_num[k])
-    if (file.exists(file.path(RUTAS$aduanas_mes, nombre))) next
+    mes_k <- sprintf("%d-%02d", cat_$anio[k], cat_$mes_num[k])
+    if (file.exists(file.path(RUTAS$aduanas_mes, nombre)) || mes_k %in% ya) next
     ext <- tools::file_ext(cat_$url[k])
     destino <- if (guardar_rar) {
       file.path(RUTAS$raw_aduanas, sprintf("exportaciones_%d_%02d.%s", cat_$anio[k], cat_$mes_num[k], ext))
@@ -183,11 +186,23 @@ descargar_aduanas <- function(anios, guardar_rar = FALSE) {
       procesar_archivo_aduanas(destino, nombre)
     }, error = function(e) {
       warning("No se pudo procesar ", cat_$name[k], ": ", conditionMessage(e), call. = FALSE)
+      # Al registro de la actualización (scripts/actualizar_todo.R): qué mes falta y cómo traerlo
+      message("Aduanas no disponible: ", mes_k, " (", conditionMessage(e), "). Bájalo desde el navegador: ",
+              cat_$url[k], " y déjalo en ", RUTAS$raw_aduanas, "/; la próxima actualización lo procesa.")
       NULL
     })
     if (!guardar_rar) unlink(destino)
   }
   invisible(cat_)
+}
+
+# Meses («AAAA-MM») que ya tienen un agregado guardado, se llame como se llame el archivo
+meses_aduanas_guardados <- function(carpeta = RUTAS$aduanas_mes) {
+  archivos <- list.files(carpeta, pattern = "\\.csv$", full.names = TRUE)
+  unique(unlist(lapply(archivos, function(f) {
+    m <- utils::read.csv(f, fileEncoding = "UTF-8", stringsAsFactors = FALSE, nrows = 1)$mes
+    if (length(m)) substr(m, 1, 7) else character(0)
+  })))
 }
 
 # Une todos los agregados mensuales en caché ------------------------------------

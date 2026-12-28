@@ -45,7 +45,7 @@ archivo_huella <- "models/huella_datos.txt"
 
 # Mensajes de las fuentes que también van al registro (el resto solo a la consola): de
 # dónde salió el dólar, qué trajo ODEPA (y si revisó el valor final), hasta qué mes hay datos
-MENSAJES_AL_REGISTRO <- "^(Tipo de cambio|ODEPA|Eurostat|Listo:|ODEPA no disponible)"
+MENSAJES_AL_REGISTRO <- "^(Tipo de cambio|ODEPA|Eurostat|Listo:|ODEPA no disponible|Aduanas no disponible)"
 
 correr <- function(s) {
   registrar("Inicio ", s)

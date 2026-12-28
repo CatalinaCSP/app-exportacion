@@ -156,6 +156,14 @@ Algunas declaraciones traen la «Ñ» dañada de origen (feb-2026: «ESPAÃ?A»)
 los países se guardan en mayúsculas sin tildes (`normalizar_pais()`).
 Para re-procesar un mes, borrar su `aduanas_AAAA_MM.csv` y correr `actualizar_todo.R`.
 
+Desde dic-2026, datos.gob.cl responde a las descargas automáticas con un desafío anti-bots
+(HTTP 202 vacío, encabezado `x-amzn-waf-action`). La descarga lo detecta y el registro dice
+«Aduanas no disponible: AAAA-MM (datos.gob.cl bloqueó la descarga automática)», con el enlace
+directo del archivo; la actualización sigue con ODEPA. Para traer ese mes: abrir el enlace en el
+navegador, dejar el `.rar` en `data/raw/aduanas/` (no va a git) y volver a correr
+`actualizar_todo.R`. Un mes ya procesado a mano no se vuelve a bajar, aunque su agregado tenga
+otro nombre.
+
 ## Modelo
 
 Random forest de regresión por cuantiles (`ranger`), que entrega un valor central y un rango P10–P90.
