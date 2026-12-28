@@ -48,35 +48,39 @@ stopifnot(grepl("y de ODEPA hasta", texto_datos_hasta(h_odepa)),
           !grepl("ODEPA", texto_datos_hasta(h_odepa[1, ])))
 cat("países y vigencia ok\n")
 
-# Ajuste con el Banco Central: valor final = declarado x factor, factor dentro del
-# tope, especies sin serie sin ajuste, el modelo aprende del valor final solo en
-# AJUSTE_BCCH$entrena_ajustado, y en un mes grande el FOB declarado de todos los
-# países por el factor da exactamente el valor del Banco Central
+# Ajuste con el valor final de ODEPA: valor final = declarado x factor del mercado,
+# factor dentro del tope, todas las especies ajustadas, el modelo aprende del valor
+# final solo en AJUSTE$entrena_ajustado, y en un mercado-mes grande el factor es el
+# cociente entre el FOB de ODEPA y el declarado (con K, casi exacto)
 ea <- especie_entrena_ajustado(hist$especie)
-stopifnot(all(c("fob_kg_declarado", "fob_declarado", "fob_kg_final", "fob_final", "factor", "ajuste") %in% names(hist)),
+stopifnot(all(c("fob_kg_declarado", "fob_declarado", "fob_kg_final", "fob_final", "factor", "factor_nacional",
+                "ajuste") %in% names(hist)),
           isTRUE(all.equal(hist$fob_kg_final, hist$fob_kg_declarado * hist$factor)),
           isTRUE(all.equal(hist$fob_kg[ea], hist$fob_kg_final[ea])),
           isTRUE(all.equal(hist$fob_kg[!ea], hist$fob_kg_declarado[!ea])),
-          setequal(unique(hist$especie[ea]), c("Kiwi", "Manzana", "Pera", "Palta")),
-          all(hist$factor >= AJUSTE_BCCH$factor_min & hist$factor <= AJUSTE_BCCH$factor_max),
-          all(hist$factor[!especie_ajustada(hist$especie)] == 1),
-          all(hist$ajuste[!especie_ajustada(hist$especie)] == "Sin ajuste"),
-          all(hist$ajuste[especie_ajustada(hist$especie)] != "Sin ajuste"))
-bcch <- leer_exportaciones_bcch()
-if (!is.null(bcch)) {
-  adu <- leer_cache_aduanas()
-  dus <- sum(adu$fob[adu$especie == "Cereza" & adu$mes == as.Date("2025-01-01")])
-  fac <- unique(hist$factor[hist$especie == "Cereza" & hist$mes == as.Date("2025-01-01")])
-  val <- bcch$valor_musd[bcch$especie == "Cereza" & bcch$mes == as.Date("2025-01-01")] * 1e6
-  stopifnot(length(fac) == 1, isTRUE(all.equal(dus * fac, val)))
-  # Validación sin información futura: en el origen, los últimos meses usan el factor típico
-  o <- as.Date("2025-02-01")
-  sim <- simular_ajuste_en(hist[hist$mes <= o, ], o)
-  cz <- sim[sim$especie == "Cereza" & sim$mercado == "China" & sim$mes == o, ]
-  stopifnot(nrow(cz) == 1, cz$factor != hist$factor[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == o])
-  cat(sprintf("ajuste ok: cereza ene 2025 factor %.3f; en la validación desde feb 2025, feb 2025 usa %.3f (real %.3f)\n",
-              fac, cz$factor, hist$factor[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == o]))
-}
+          setequal(unique(hist$especie[ea]), c("Kiwi", "Manzana", "Pera", "Palta", "Mandarina", "Durazno y nectarín")),
+          all(hist$factor >= AJUSTE$factor_min & hist$factor <= AJUSTE$factor_max),
+          all(hist$ajuste %in% c("ODEPA", "Factor típico")),
+          all(especie_ajustada(hist$especie)))
+ode <- leer_odepa_historico()
+stopifnot(!is.null(ode), max(ode$mes) >= max(hist$mes) %m-% months(1))
+# Los últimos meses del boletín aún no tienen valor final: factor típico
+stopifnot(all(hist$ajuste[hist$mes > max(ode$mes) %m-% months(AJUSTE$meses_provisorio)] == "Factor típico"),
+          mean(hist$ajuste[hist$mes <= max(ode$mes) %m-% months(AJUSTE$meses_provisorio)] == "ODEPA") > 0.99)
+m <- as.Date("2025-01-01")
+cz <- hist[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == m, ]
+o_cz <- sum(ode$fob_usd[ode$especie == "Cereza" & asignar_mercado(ode$pais) == "China" & ode$mes == m])
+stopifnot(nrow(cz) == 1, abs(cz$fob_final / o_cz - 1) < 0.001)
+# Validación sin información futura: en el origen, los últimos meses usan el factor típico
+o <- as.Date("2025-02-01")
+sim <- simular_ajuste_en(hist[hist$mes <= o, ], o)
+cz2 <- sim[sim$especie == "Cereza" & sim$mercado == "China" & sim$mes == o, ]
+real <- hist$factor[hist$especie == "Cereza" & hist$mercado == "China" & hist$mes == o]
+stopifnot(nrow(cz2) == 1, cz2$factor != real,
+          all(sim$factor[sim$mes <= o %m-% months(AJUSTE$meses_provisorio)] ==
+                hist$factor[match(paste(sim$especie, sim$mercado, sim$mes), paste(hist$especie, hist$mercado, hist$mes))][sim$mes <= o %m-% months(AJUSTE$meses_provisorio)]))
+cat(sprintf("ajuste ok: cereza a China ene 2025 factor %.3f (ODEPA %.0f, declarado %.0f US$ millones); en la validación desde feb 2025, feb 2025 usa %.3f (real %.3f)\n",
+            cz$factor, o_cz / 1e6, cz$fob_declarado / 1e6, cz2$factor, real))
 
 # Con datos de Aduanas, el % a firme siempre se puede calcular y está entre 0 y 1
 firme <- hist$pct_firme[grepl("Aduanas", hist$fuente)]
@@ -132,8 +136,10 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
     stopifnot(!is.null(tr), identical(vapply(tr, `[[`, "", "id"), c("obs", "banda", "pron")),
               length(tr[[1]]$data) == nrow(s$h), tr[[1]]$color == color_especie(esp))  # color de la fruta
     es <- ultima("grafico", 2)   # marca del escenario y su rango
+    # Con el rango muy incierto no se dibuja la barra (cereza a China, ene 2027: 2,6–10,8)
     stopifnot(!is.null(es), identical(vapply(es, `[[`, "", "id"), c("mes", "rango")),
-              es[[2]]$data[[1]]$low <= es[[1]]$data[[1]]$y, es[[1]]$data[[1]]$y <= es[[2]]$data[[1]]$high)
+              if (rango_incierto(p$p10, p$p50, p$p90)) length(es[[2]]$data) == 0 else
+                es[[2]]$data[[1]]$low <= es[[1]]$data[[1]]$y && es[[1]]$data[[1]]$y <= es[[2]]$data[[1]]$high)
     # La banda P10–P90 es una serie arearange: puntos {x, low, high}, enviados como arreglo
     stopifnot(length(tr[[2]]$data) > 0, all(c("x", "low", "high") %in% names(tr[[2]]$data[[1]])),
               startsWith(json(tr), '[{"id":"obs","color":'), grepl('"data":[{"x":', json(tr), fixed = TRUE))
@@ -338,9 +344,9 @@ stopifnot(!identical(app_env$estado_app$fechas, "otra"), nrow(e3$hist) == nrow(h
 # consignación y no promete lo que no hace
 ui_html <- as.character(app_env$ui(NULL))
 for (frase in c("FOB declarado", "es una marca de demostración", "Referencia para conversar tu liquidación",
-                "El FOB no es el retorno al productor", "unos 2 meses de atraso", "FOB declarado provisorio",
-                "FOB ajustado · valor final Banco Central", "Valor central declarado · rango según valor final",
-                "valor final:", "Límites del ajuste")) {
+                "El FOB no es el retorno al productor", "unos 2 meses de atraso",
+                "FOB ajustado · valor final ODEPA", "Valor central declarado · rango según valor final",
+                "valor final de cada mercado", "Límites del ajuste")) {
   if (!grepl(frase, ui_html, fixed = TRUE)) stop("Falta en la UI: «", frase, "»")
 }
 for (frase in c("lo que realmente ocurrió", "Tu liquidación frente al mercado", "Datos al día", "P10–P90")) {

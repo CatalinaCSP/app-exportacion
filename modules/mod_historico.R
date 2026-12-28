@@ -89,12 +89,12 @@ mod_historico_server <- function(id, hist, imp = NULL) {
     output$nota_ajuste <- renderUI({
       ajustada <- especie_ajustada(input$especie)
       texto <- if (!ajustada) {
-        paste(input$especie, "no tiene serie de exportaciones en el Banco Central: el precio es el declarado en Aduanas.")
+        "No hay serie de ODEPA guardada: el precio es el declarado en Aduanas."
       } else if (declarado()) {
         "Precio tal como se declaró al embarcar (DUS). En consignación es una estimación del exportador."
       } else {
-        paste("Precio ajustado con el valor final que registra el Banco Central (incluye los Informes de Variación",
-              "de Valor). Los últimos meses son provisorios: el Banco Central aún puede revisarlos.")
+        paste("Precio ajustado con el valor final que registra ODEPA en cada mercado (incluye los Informes de",
+              "Variación de Valor). Los últimos 6 meses usan un ajuste típico: ODEPA aún no tiene su valor final.")
       }
       tags$p(class = "nota nota-filtros", texto)
     })

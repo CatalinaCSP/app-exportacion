@@ -1,13 +1,21 @@
-# ODEPA: complemento para los meses que Aduanas aún no publica --------------------
-# ODEPA elabora sus cifras de exportación a partir de los mismos registros de
-# Aduanas (mismos kilos), así que aquí se usa solo para rellenar especie-país-mes que
-# no estén en la base de Aduanas. Aduanas siempre tiene prioridad.
+# ODEPA: valor final por país y complemento de los meses que Aduanas aún no publica --
+# ODEPA elabora sus cifras de exportación a partir de los mismos registros de Aduanas
+# (mismos kilos). El Excel «Exportaciones» del Boletín de fruta (sale cerca del día 25
+# con el mes anterior; desde 2015) se usa para dos cosas:
 #
-# Dos vías, que terminan en el mismo formato (ver PLANTILLA_odepa.csv):
-#   1. Automática: descargar_odepa() baja el Excel «Exportaciones» del último Boletín de
-#      fruta (sale cerca del día 25 con el mes anterior, unos días antes que Aduanas en
-#      datos.gob.cl) y guarda en data/raw/odepa/boletin_odepa.csv solo los meses
-#      posteriores al último de Aduanas. La llama scripts/01_descargar_aduanas.R.
+#   A. Valor final (ajuste del precio): en los meses con más de ~6 meses, el FOB de
+#      ODEPA ya incorpora los Informes de Variación de Valor (IVV): es lo que se liquidó,
+#      no lo que se estimó al embarcar. Por temporada suma lo mismo que el Banco Central,
+#      pero viene por país y para las 11 especies. descargar_odepa() guarda la serie
+#      completa por especie-país-mes en data/raw/odepa_historico/valor_final_odepa.csv
+#      (en git: si ODEPA no responde se usa lo guardado). R/dataset.R calcula con ella
+#      el factor de ajuste de cada especie-mercado-mes.
+#   B. Complemento: los especie-país-mes posteriores al último mes de Aduanas, unos días
+#      antes de que Aduanas los publique en datos.gob.cl. Aduanas siempre tiene prioridad.
+#
+# Para B hay dos vías, que terminan en el mismo formato (ver PLANTILLA_odepa.csv):
+#   1. Automática: descargar_odepa() guarda en data/raw/odepa/boletin_odepa.csv solo los
+#      meses posteriores al último de Aduanas. La llama scripts/01_descargar_aduanas.R.
 #   2. Manual: cualquier otro .csv o .xlsx en data/raw/odepa/ con estas columnas:
 #        especie  (igual que en ESPECIES$especie, p. ej. "Cereza")
 #        pais     (país de destino, p. ej. "CHINA"; se pasa a mayúsculas sin tildes)
@@ -15,12 +23,13 @@
 #        kilos    (kilos netos)  -- o "toneladas"
 #        fob_usd  (valor FOB en US$) -- o "fob_miles_usd"
 #
-# Ojo: en los meses antiguos el FOB de ODEPA no es el declarado sino el valor final
-# (incorpora los IVV; coincide con el Banco Central). Por eso solo se usan meses que
-# Aduanas aún no publica: esos todavía no tienen ajustes y valen lo mismo en ambas.
+# Ojo: como en los meses antiguos el FOB de ODEPA es el valor final y no el declarado,
+# para B solo se usan meses que Aduanas aún no publica: esos todavía no tienen ajustes y
+# valen lo mismo en ambas.
 
 ODEPA_BOLETIN  <- "https://www.odepa.gob.cl/publicaciones/boletines/boletin-de-fruta-%s-%d"
 ODEPA_ARCHIVO  <- "boletin_odepa.csv"   # dentro de RUTAS$raw_odepa
+ruta_odepa_historico <- function() file.path(RUTAS$raw_odepa_historico, "valor_final_odepa.csv")
 MESES_NOMBRE   <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                     "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
@@ -68,16 +77,19 @@ buscar_boletin_odepa <- function(hoy = Sys.Date(), meses_atras = 3) {
   stop("no encontré el Boletín de fruta de ODEPA de los últimos ", meses_atras + 1, " meses")
 }
 
-# Lee el Excel «Exportaciones» del boletín y lo agrega a especie x país x mes, en el
-# formato de la plantilla. Usa la hoja de los años más recientes («2025-2026»).
+# Lee el Excel «Exportaciones» del boletín (todas las hojas: «2015-2024», «2025-2026»...)
+# y lo agrega a especie x país x mes, en el formato de la plantilla.
 leer_excel_boletin_odepa <- function(ruta) {
   hojas <- readxl::excel_sheets(ruta)
   hasta <- suppressWarnings(as.integer(sub(".*?([0-9]{4})\\s*$", "\\1", hojas)))
   if (all(is.na(hasta))) stop("hojas inesperadas en el Excel de ODEPA: ", paste(hojas, collapse = ", "))
-  x <- readxl::read_excel(ruta, sheet = hojas[which.max(hasta)], col_types = "text")
-  x <- janitor::clean_names(as.data.frame(x))
-  faltan <- setdiff(c("fecha", "pais", "codigo_producto", "volumen_ton", "valor_usd_fob"), names(x))
-  if (length(faltan)) stop("al Excel de ODEPA le faltan columnas: ", paste(faltan, collapse = ", "))
+  x <- dplyr::bind_rows(lapply(hojas[!is.na(hasta)], function(h) {
+    x <- janitor::clean_names(as.data.frame(readxl::read_excel(ruta, sheet = h, col_types = "text")))
+    faltan <- setdiff(c("fecha", "pais", "codigo_producto", "volumen_ton", "valor_usd_fob"), names(x))
+    if (length(faltan)) stop("a la hoja «", h, "» del Excel de ODEPA le faltan columnas: ",
+                             paste(faltan, collapse = ", "))
+    x[, c("fecha", "pais", "codigo_producto", "volumen_ton", "valor_usd_fob")]
+  }))
   serial <- suppressWarnings(as.numeric(x$fecha))
   x$mes <- if (all(!is.na(serial))) as.Date(serial, origin = "1899-12-30") else as.Date(x$fecha)
   x$mes <- lubridate::floor_date(x$mes, "month")
@@ -94,20 +106,59 @@ leer_excel_boletin_odepa <- function(ruta) {
     dplyr::arrange(anio, mes, especie, pais)
 }
 
-# Deja en ODEPA_ARCHIVO los meses del boletín posteriores a `ultimo_aduanas`. Si no hay
-# ninguno, borra el archivo. Solo lo reescribe si cambia (así actualizar_todo.R no
-# reentrena por nada). Si ODEPA no responde, deja el archivo anterior y sigue.
-descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa, ODEPA_ARCHIVO)) {
+# Valor final de ODEPA guardado (especie, pais, mes, kilos, fob_usd), o NULL
+leer_odepa_historico <- function(ruta = ruta_odepa_historico()) {
+  if (!file.exists(ruta)) return(NULL)
+  d <- utils::read.csv(ruta, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  d$mes <- as.Date(d$mes)
+  d
+}
+
+# ¿Cambió la serie lo suficiente para reemplazar la guardada? Hay cambio si aparecen
+# meses nuevos o si algún especie-mes (total nacional) de al menos `valor_min` US$
+# millones varió más que `tolerancia` (relativo). Así una revisión mínima de ODEPA no
+# obliga a reentrenar.
+revision_relevante <- function(previo, nuevo, tolerancia = AJUSTE$tolerancia_revision,
+                               valor_min = AJUSTE$valor_min_musd) {
+  if (is.null(previo) || nrow(previo) == 0) return(TRUE)
+  tot <- function(d) d |> dplyr::group_by(especie, mes) |>
+    dplyr::summarise(valor_musd = sum(fob_usd) / 1e6, .groups = "drop")
+  x <- dplyr::full_join(tot(previo), tot(nuevo), by = c("especie", "mes"), suffix = c("_antes", "_nuevo"))
+  if (anyNA(x$valor_musd_antes) || anyNA(x$valor_musd_nuevo)) return(TRUE)
+  grandes <- pmax(x$valor_musd_antes, x$valor_musd_nuevo) >= valor_min
+  any(abs(x$valor_musd_nuevo[grandes] / x$valor_musd_antes[grandes] - 1) > tolerancia)
+}
+
+# Baja el último boletín y deja:
+#   - en ruta_odepa_historico(), la serie completa (solo si hubo revisiones relevantes);
+#   - en ODEPA_ARCHIVO, los meses posteriores a `ultimo_aduanas` (si no hay ninguno, lo
+#     borra; solo lo reescribe si cambia, así actualizar_todo.R no reentrena por nada).
+# Si ODEPA no responde, deja los archivos anteriores y sigue.
+descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa, ODEPA_ARCHIVO),
+                            archivo_historico = ruta_odepa_historico()) {
   tryCatch({
     b <- con_reintentos(function() buscar_boletin_odepa())
     xlsx <- tempfile(fileext = ".xlsx")
     on.exit(unlink(xlsx), add = TRUE)
     con_reintentos(function() descargar_url(b$url, xlsx))
     o <- leer_excel_boletin_odepa(xlsx)
-    hasta <- max(as.Date(sprintf("%d-%02d-01", o$anio, o$mes)))
-    o <- o[as.Date(sprintf("%d-%02d-01", o$anio, o$mes)) > ultimo_aduanas, ]
+    o_mes <- as.Date(sprintf("%d-%02d-01", o$anio, o$mes))
     etiqueta <- paste0("ODEPA: boletín de ", MESES_NOMBRE[lubridate::month(b$boletin)], " ",
-                       lubridate::year(b$boletin), " (datos hasta ", format(hasta, "%Y-%m"), ")")
+                       lubridate::year(b$boletin), " (datos hasta ", format(max(o_mes), "%Y-%m"), ")")
+
+    # A. Valor final, serie completa
+    hist <- data.frame(especie = o$especie, pais = o$pais, mes = o_mes, kilos = o$kilos, fob_usd = o$fob_usd)
+    if (revision_relevante(leer_odepa_historico(archivo_historico), hist)) {
+      dir.create(dirname(archivo_historico), showWarnings = FALSE, recursive = TRUE)
+      utils::write.csv(hist, archivo_historico, row.names = FALSE, fileEncoding = "UTF-8")
+      message("ODEPA valor final revisado: serie por país desde ", format(min(o_mes), "%Y-%m"), " hasta ",
+              format(max(o_mes), "%Y-%m"), ".")
+    } else {
+      message("ODEPA valor final: sin revisiones relevantes.")
+    }
+
+    # B. Complemento de los meses que Aduanas aún no publica
+    o <- o[o_mes > ultimo_aduanas, ]
     if (nrow(o) == 0) {
       if (file.exists(archivo)) file.remove(archivo)
       message(etiqueta, ": sin meses que Aduanas aún no publique")
@@ -125,7 +176,8 @@ descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa,
             ", que Aduanas aún no publica")
     invisible(o)
   }, error = function(e) {
-    message("ODEPA no disponible (", conditionMessage(e), "); se deja lo que había en ", archivo)
+    message("ODEPA no disponible (", conditionMessage(e), "); se deja lo que había en ", archivo,
+            " y ", archivo_historico)
     invisible(NULL)
   })
 }

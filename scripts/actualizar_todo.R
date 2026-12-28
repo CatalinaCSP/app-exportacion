@@ -5,8 +5,8 @@
 #
 # Pensado para correr solo una vez al mes (Programador de tareas de Windows o cron;
 # ver README). Solo descarga los meses de Aduanas que aún no están en caché. Si no
-# llegó ningún mes nuevo (ni cambió ODEPA, ni el Banco Central revisó el valor final
-# de las exportaciones de fruta), no reconstruye el dataset ni reentrena:
+# llegó ningún mes nuevo (ni cambió ODEPA: el complemento o el valor final por país
+# de meses pasados), no reconstruye el dataset ni reentrena:
 # termina en segundos. Todo queda registrado en logs/actualizacion_AAAAMM.log.
 # La app en línea toma los datos nuevos sola (revisa la fecha de los archivos), sin
 # reiniciarla. Termina con código de error si algún paso falla.
@@ -22,30 +22,30 @@ registrar <- function(...) {
 }
 
 # Huella de los datos de entrada: nombres, tamaños y fechas de los agregados
-# mensuales de Aduanas y de los CSV de ODEPA, y el contenido (md5) de las
-# exportaciones del Banco Central, que solo se reescriben si hubo revisiones
+# mensuales de Aduanas y de los CSV de ODEPA, y el contenido (md5) del
+# valor final de ODEPA, que solo se reescribe si hubo revisiones
 # relevantes. Si no cambia, el modelo está al día.
-archivo_bcch <- "data/raw/bcch/exportaciones_fruta.csv"
+archivo_valor_final <- "data/raw/odepa_historico/valor_final_odepa.csv"
 huella_datos <- function() {
   f <- c(list.files("data/processed/aduanas_mensual", full.names = TRUE),
          setdiff(list.files("data/raw/odepa", pattern = "\\.csv$", full.names = TRUE),
                  "data/raw/odepa/PLANTILLA_odepa.csv"))
   i <- file.info(f)
   paste(c(paste(basename(f), i$size, format(i$mtime, "%Y%m%d%H%M%S")),
-          if (file.exists(archivo_bcch)) paste(basename(archivo_bcch), unname(tools::md5sum(archivo_bcch))) ),
+          if (file.exists(archivo_valor_final)) paste(basename(archivo_valor_final), unname(tools::md5sum(archivo_valor_final))) ),
         collapse = "\n")
 }
-# ¿Lo único que cambió es la serie del Banco Central? (para el mensaje del registro)
-solo_cambio_bcch <- function(previa, nueva) {
-  sin_bcch <- function(h) paste(grep(basename(archivo_bcch), strsplit(h, "\n")[[1]], value = TRUE,
+# ¿Lo único que cambió es el valor final de ODEPA? (para el mensaje del registro)
+solo_cambio_valor_final <- function(previa, nueva) {
+  sin_vf <- function(h) paste(grep(basename(archivo_valor_final), strsplit(h, "\n")[[1]], value = TRUE,
                                      invert = TRUE, fixed = TRUE), collapse = "\n")
-  identical(sin_bcch(previa), sin_bcch(nueva)) && !identical(previa, nueva)
+  identical(sin_vf(previa), sin_vf(nueva)) && !identical(previa, nueva)
 }
 archivo_huella <- "models/huella_datos.txt"
 
 # Mensajes de las fuentes que también van al registro (el resto solo a la consola): de
-# dónde salió el dólar, qué trajo ODEPA, revisiones del Banco Central, hasta qué mes hay datos
-MENSAJES_AL_REGISTRO <- "^(Tipo de cambio|ODEPA|Exportaciones Banco Central|Eurostat|Listo:|ODEPA no disponible)"
+# dónde salió el dólar, qué trajo ODEPA (y si revisó el valor final), hasta qué mes hay datos
+MENSAJES_AL_REGISTRO <- "^(Tipo de cambio|ODEPA|Eurostat|Listo:|ODEPA no disponible)"
 
 correr <- function(s) {
   registrar("Inicio ", s)
@@ -72,11 +72,11 @@ ok <- tryCatch({
     identical(previa, huella)
 
   if (al_dia) {
-    registrar("Sin meses nuevos de Aduanas ni cambios en ODEPA ni revisiones del Banco Central: ",
+    registrar("Sin meses nuevos de Aduanas ni cambios en ODEPA: ",
               "el modelo ya está al día, no se reentrena.")
   } else {
-    if (!forzar && solo_cambio_bcch(previa, huella)) {
-      registrar("Ajuste Banco Central revisado: el Banco Central corrigió el valor final de meses pasados; se reentrena.")
+    if (!forzar && solo_cambio_valor_final(previa, huella)) {
+      registrar("Ajuste ODEPA revisado: ODEPA corrigió el valor final de meses pasados; se reentrena.")
     }
     correr("scripts/03_construir_dataset.R")
     correr("scripts/04_entrenar_modelo.R")
