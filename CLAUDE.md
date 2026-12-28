@@ -96,7 +96,7 @@ Los cambios van en una rama nueva y se suben a GitHub; la usuaria hace el merge 
 después de una actualización con datos nuevos aparecen modificados; preguntar antes de
 hacer commit de ellos. El dólar (`data/raw/bcch/`, `data/processed/tipo_cambio_mensual.csv`)
 y la competencia de Eurostat (`data/raw/eurostat/`) cambian en cada actualización aunque no
-haya meses nuevos de Aduanas, y el valor final de ODEPA (`data/raw/odepa_historico/`) cambia
+haya meses nuevos de Aduanas, y el valor final y la serie por variedad de ODEPA (`data/raw/odepa_historico/`) cambian
 con cada boletín que trae revisiones: preguntar también.
 
 Antes de cada commit y cada push, comprobar la rama con `git branch --show-current`: la usuaria

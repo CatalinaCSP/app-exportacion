@@ -18,7 +18,8 @@ for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) {
 estado_app <- new.env()
 
 fechas_archivos <- function() {
-  paste(file.mtime(c(RUTAS$dataset, RUTAS$modelo, RUTAS$pronosticos, ruta_eurostat())), collapse = "|")
+  paste(file.mtime(c(RUTAS$dataset, RUTAS$modelo, RUTAS$pronosticos, ruta_eurostat(), ruta_variedades_odepa())),
+        collapse = "|")
 }
 
 cargar_estado <- function() {
@@ -36,7 +37,9 @@ cargar_estado <- function() {
     precalentar(hist, obj)
     # Importaciones de la UE por origen (competencia, solo para el Histórico; puede faltar)
     imp <- tryCatch(leer_importaciones_ue(), error = function(e) NULL)
-    list(hist = hist, obj = obj, pronosticos = pronosticos, imp = imp)
+    # Precio por variedad de ODEPA (solo para el Histórico; puede faltar)
+    var <- tryCatch(leer_variedades_odepa(), error = function(e) NULL)
+    list(hist = hist, obj = obj, pronosticos = pronosticos, imp = imp, var = var)
   }, error = function(e) {
     message("No se pudieron cargar los datos: ", conditionMessage(e))
     NULL
@@ -163,6 +166,8 @@ construir_ui <- function(e) {
                 "aún no publica en datos.gob.cl (salen unos días antes, con los mismos kilos y FOB). Cuando llega",
                 "Aduanas, se usa Aduanas."),
         tags$li(tags$b("Banco Central de Chile:"), "dólar observado (API BDE; respaldo: mindicador.cl)."),
+        tags$li(tags$b("ODEPA por variedad:"), "el mismo boletín trae cada código arancelario; con él, el Histórico",
+                "muestra el precio por variedad (valor final; los últimos 6 meses, provisorio)."),
         tags$li(tags$b("Eurostat (Comext):"), "importaciones mensuales de la Unión Europea por país de origen,",
                 "para ver la competencia de Chile en Europa (pestaña Histórico). Valor de aduana en euros; no incluye",
                 "al Reino Unido. El modelo no la usa.")),
@@ -186,7 +191,10 @@ construir_ui <- function(e) {
                 "modelo solo rinde parecido a suponer el precio del año anterior, por eso desde ahí la",
                 "estimación promedia ambos. No anticipa quiebres bruscos de mercado.",
                 "La pestaña Modelo muestra cuánto se equivocó en pruebas frente a lo que Aduanas publicó después."),
-        tags$li("Es un promedio por especie: no distingue variedad, calibre ni calidad."),
+        tags$li("La estimación es un promedio por especie: no distingue variedad, calibre ni calidad. El Histórico",
+                "muestra el precio por variedad donde el código arancelario la distingue (manzana, pera, uva,",
+                "durazno y nectarín, mandarina y clementina, y orgánico en arándano y kiwi); no en cereza, ciruela,",
+                "limón ni palta, ni por calibre."),
         tags$li("El rango probable (8 de cada 10 casos en las pruebas) refleja la variación histórica; no anticipa shocks nuevos",
                 "(aranceles, problemas sanitarios, fletes)."))
     ))
@@ -204,7 +212,7 @@ server <- function(input, output, session) {
   if (is.null(e)) return(invisible())
   mod_inicio_server("inicio")
   mod_prediccion_server("pred", e$hist, e$obj, e$pronosticos)
-  mod_historico_server("hist", e$hist, e$imp)
+  mod_historico_server("hist", e$hist, e$imp, e$var)
   mod_modelo_server("modelo", e$obj)
 }
 

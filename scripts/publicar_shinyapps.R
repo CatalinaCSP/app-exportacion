@@ -22,7 +22,8 @@ archivos <- c(
   "data/processed/dataset.rds",
   "models/modelo.rds",
   "models/pronosticos.rds",
-  "data/raw/eurostat/importaciones_ue.csv"  # competencia en la UE (pestaña Histórico)
+  "data/raw/eurostat/importaciones_ue.csv",  # competencia en la UE (pestaña Histórico)
+  "data/raw/odepa_historico/variedades_odepa.csv"  # precio por variedad (pestaña Histórico)
 )
 faltan <- archivos[!file.exists(archivos)]
 if (length(faltan)) stop("Faltan archivos (corre antes scripts/actualizar_todo.R): ", paste(faltan, collapse = ", "))

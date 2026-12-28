@@ -26,6 +26,10 @@ mod_historico_ui <- function(id, hist) {
         tags$h4("Volumen exportado (toneladas por mes)"),
         highcharter::highchartOutput(ns("volumen"), height = "300px")),
     div(class = "panel-grafico",
+        tags$h4("Precio por variedad (US$/kg)"),
+        uiOutput(ns("nota_variedad")),
+        uiOutput(ns("panel_variedad"))),
+    div(class = "panel-grafico",
         tags$h4("Competencia en la Unión Europea"),
         tags$p(class = "nota", "Lo que la Unión Europea importa cada mes desde Chile y sus principales competidores",
                "de fuera de la UE (Eurostat). El precio es el valor de aduana en la frontera de la UE, en euros por kilo:",
@@ -40,7 +44,7 @@ mod_historico_ui <- function(id, hist) {
   )
 }
 
-mod_historico_server <- function(id, hist, imp = NULL) {
+mod_historico_server <- function(id, hist, imp = NULL, var = NULL) {
   moduleServer(id, function(input, output, session) {
     # Mercados de cada especie ordenados por volumen, armados una vez por sesión
     mercados_de <- lapply(split(hist, hist$especie), function(d)
@@ -233,6 +237,104 @@ mod_historico_server <- function(id, hist, imp = NULL) {
     origenes_nombre <- function(x, o) x$nombre[match(o, x$origen)]
     output$comp_volumen <- highcharter::renderHighchart(grafico_competencia("volumen"))
     output$comp_precio  <- highcharter::renderHighchart(grafico_competencia("precio"))
+
+    # Precio por variedad (ODEPA): la especie, mercados y años elegidos, sumando los
+    # mercados. Siempre el FOB de ODEPA (valor final; los últimos meses, provisorio), no
+    # cambia con el botón «Declarado en Aduanas». Se redibuja entero (son pocos datos).
+    variedades <- reactive({
+      req(input$especie, input$anios)
+      if (is.null(var) || input$especie %in% SIN_VARIEDAD || !length(mercados_sel())) return(NULL)
+      x <- var[var$especie == input$especie & var$mercado %in% mercados_sel() &
+                 lubridate::year(var$mes) >= input$anios[1] & lubridate::year(var$mes) <= input$anios[2], ]
+      if (nrow(x) == 0) return(NULL)
+      x |>
+        dplyr::group_by(variedad, mes) |>
+        dplyr::summarise(kilos = sum(kilos), fob = sum(fob), provisorio = any(provisorio), .groups = "drop") |>
+        as.data.frame()
+    })
+    # Variedades por volumen, con «Otras variedades» al final
+    orden_variedades <- function(x) {
+      k <- tapply(x$kilos, x$variedad, sum)
+      v <- names(sort(k, decreasing = TRUE))
+      c(setdiff(v, OTRAS_VARIEDADES), intersect(OTRAS_VARIEDADES, v))
+    }
+
+    output$nota_variedad <- renderUI({
+      req(input$especie)
+      if (is.null(var)) return(tags$p(class = "nota", "Aún no hay datos por variedad (se bajan del boletín de ODEPA con scripts/actualizar_todo.R)."))
+      if (input$especie %in% SIN_VARIEDAD) return(tags$p(class = "nota", paste0(
+        "El código arancelario no distingue variedades de ", tolower(input$especie),
+        ": ODEPA y Aduanas registran toda la ", tolower(input$especie), " junta.")))
+      tags$p(class = "nota",
+        "FOB del Boletín de fruta de ODEPA por código arancelario, sumando los mercados elegidos: es el valor final",
+        "(incluye los Informes de Variación de Valor), salvo en los últimos 6 meses, provisorios (puntos huecos).",
+        "No cambia con el botón «Declarado en Aduanas». Solo meses con al menos 20 t de la variedad.",
+        if (identical(input$especie, "Uva de mesa"))
+          "«Otras variedades» incluye las variedades nuevas, que el código arancelario no distingue.",
+        if (input$especie %in% c("Arándano", "Kiwi"))
+          "En esta fruta el código solo distingue orgánico de convencional.")
+    })
+
+    output$panel_variedad <- renderUI({
+      if (is.null(variedades())) return(NULL)
+      tagList(highcharter::highchartOutput(session$ns("variedad_precio"), height = "340px"),
+              tags$h5("Por temporada: diferencia con el precio de toda la especie"),
+              DT::DTOutput(session$ns("variedad_tabla")))
+    })
+
+    output$variedad_precio <- highcharter::renderHighchart({
+      x <- variedades()
+      req(x)
+      hc <- grafico_base(titulo_y = "US$/kg", x_fecha = TRUE)
+      vs <- orden_variedades(x)
+      for (i in seq_along(vs)) {
+        xi <- x[x$variedad == vs[i], ]
+        xi$fob_kg <- ifelse(xi$kilos >= LIMPIEZA$kilos_min_mes, xi$fob / xi$kilos, NA)
+        xi <- completar_meses(xi[, c("mes", "fob_kg", "kilos", "provisorio")])
+        col <- if (vs[i] == OTRAS_VARIEDADES) COLOR_OTROS else PALETA[(i - 1) %% length(PALETA) + 1]
+        prov <- !is.na(xi$provisorio) & xi$provisorio
+        hc <- highcharter::hc_add_series(hc, name = vs[i], type = "line", color = col, lineWidth = 2,
+          marker = list(enabled = FALSE),
+          data = puntos(x = ms(xi$mes), y = xi$fob_kg,
+                        t = ifelse(is.na(xi$kilos), "", paste0(fmt_num(xi$kilos / 1000, 0), " t")),
+                        p = ifelse(prov, " · provisorio, aún sin IVV", ""),
+                        marker = lapply(prov, function(p) if (p) list(enabled = TRUE, radius = 4, fillColor = "#ffffff",
+                                                                     lineWidth = 2, lineColor = col) else list(enabled = FALSE))),
+          tooltip = list(pointFormat = paste0('<span style="color:{point.color}">\u25CF</span> {series.name}: ',
+                                              "US$ {point.y:,.2f}/kg · {point.t}{point.p}<br/>")))
+      }
+      hc
+    })
+
+    # Por temporada (julio–junio) y variedad: toneladas, US$/kg y diferencia con la especie
+    tabla_variedades <- reactive({
+      x <- variedades()
+      req(x)
+      x$temporada <- temporada_jul(x$mes)
+      esp <- x |> dplyr::group_by(temporada) |>
+        dplyr::summarise(kg_especie = sum(fob) / sum(kilos), .groups = "drop")
+      x |>
+        dplyr::group_by(temporada, variedad) |>
+        dplyr::summarise(toneladas = sum(kilos) / 1000, fob_kg = sum(fob) / sum(kilos),
+                         provisorio = any(provisorio), .groups = "drop") |>
+        dplyr::left_join(esp, by = "temporada") |>
+        dplyr::mutate(diferencia = round(100 * (fob_kg / kg_especie - 1)),
+                      orden = match(variedad, orden_variedades(x))) |>
+        dplyr::arrange(dplyr::desc(temporada), orden) |>
+        as.data.frame()
+    })
+
+    output$variedad_tabla <- DT::renderDT({
+      d <- tabla_variedades() |>
+        dplyr::transmute(Temporada = paste0(temporada, ifelse(provisorio, " (con meses provisorios)", "")),
+                         Variedad = variedad, Toneladas = round(toneladas), `FOB US$/kg` = round(fob_kg, 2),
+                         `Diferencia con la especie` = paste0(ifelse(diferencia > 0, "+", ""), diferencia, "%"))
+      DT::datatable(d, rownames = FALSE, class = "table table-hover",
+                    options = list(pageLength = 10, dom = "<'dt-arriba'f>rt<'dt-abajo'ip>",
+                                   language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"))) |>
+        DT::formatRound("FOB US$/kg", 2, mark = ".", dec.mark = ",") |>
+        DT::formatRound("Toneladas", 0, mark = ".", dec.mark = ",")
+    })
 
     output$tabla <- DT::renderDT({
       d <- datos() |>
