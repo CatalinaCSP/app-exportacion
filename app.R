@@ -197,6 +197,9 @@ construir_ui <- function(e) {
                 "limón ni palta, ni por calibre. En esas mismas frutas, la Estimación agrega una referencia por",
                 "variedad: el valor central de la especie por cuánto más o menos se pagó cada variedad en ese",
                 "mercado y mes en los 3 años anteriores. No es una estimación validada por variedad."),
+        tags$li("Todo se estima por kilo neto. El precio por caja es ese valor por los kilos de la caja: en Inicio,",
+                "el formato más común de cada especie (cereza 5 kg, uva 8,2 kg, manzana y pera 18 kg, arándano 1,5 kg);",
+                "en Estimación se puede poner otro. Aduanas no informa las cajas de cada envío, así que el peso es una referencia."),
         tags$li("El rango probable (8 de cada 10 casos en las pruebas) refleja la variación histórica; no anticipa shocks nuevos",
                 "(aranceles, problemas sanitarios, fletes)."))
     ))

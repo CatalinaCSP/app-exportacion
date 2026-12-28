@@ -64,6 +64,9 @@ mod_inicio_ui <- function(id, hist, obj, pronosticos) {
       div(class = "fruta-mes", if (sin_f) "Próximo mes" else paste(fmt_mes(r$mes), "· mes peak · estimado")),
       div(class = "fruta-precio",
           if (sin_f) "—" else tagList(span(class = "unidad", "US$"), fmt_num(r$p50), span(class = "unidad", "/kg"))),
+      if (!sin_f && caja_valida(caja_kg(r$especie))) div(
+        class = "fruta-caja", title = "Formato de caja más común de la especie; en Estimación puedes cambiarlo",
+        paste0("≈ US$ ", fmt_num(r$p50 * caja_kg(r$especie)), " por caja de ", fmt_kg(caja_kg(r$especie)), " kg")),
       delta,
       div(class = "fruta-grafico", sparkline_svg(h, f, col, r$mes)),
       # Cómo se obtiene el precio: ajustado con el valor final de ODEPA o declarado,

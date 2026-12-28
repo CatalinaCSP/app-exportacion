@@ -14,6 +14,8 @@ mod_prediccion_ui <- function(id, hist, obj) {
       selector_especie(ns("especie"), especies),
       selectInput(ns("mercado"), "Mercado de destino", choices = NULL),
       selectInput(ns("mes"), "Mes a estimar", choices = NULL),
+      numericInput(ns("caja"), "Kilos por caja", value = caja_kg(especies[1]), min = 0.1, step = 0.1),
+      div(class = "nota", "Para ver el precio por caja. Se propone el formato más común de la especie; cámbialo al tuyo. La estimación es por kilo neto."),
       div(class = "nota", paste0(
         texto_datos_hasta(hist), ". Los meses siguientes, aunque ya ",
         "hayan pasado, se estiman porque aún no se publican.")),
@@ -71,6 +73,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
     observeEvent(input$especie, {
       m <- mercados_de[[input$especie]]
       mercado_sel(m[1])
+      updateNumericInput(session, "caja", value = caja_kg(input$especie))
       updateSelectInput(session, "mercado", choices = m, selected = m[1])
     }, priority = 20)  # antes que los gráficos (prioridad 10), para que no dibujen el mercado anterior
 
@@ -264,6 +267,9 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
             div(class = "tarjeta-valor", valor), extra, div(class = "tarjeta-detalle", detalle))
       }
       unidad <- function(x) tags$span(class = "unidad", x)
+      # Equivalente por caja (input$caja: kilos netos por caja; se omite si no sirve)
+      kg <- input$caja
+      por_caja <- function(...) if (caja_valida(kg)) div(class = "tarjeta-caja", ...)
       # Barra del rango: dónde cae la mediana entre P10 y P90 (muestra la asimetría)
       pos <- if (p$p90 > p$p10) (p$p50 - p$p10) / (p$p90 - p$p10) * 100 else 50
       barra <- div(class = "rango",
@@ -276,6 +282,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
       div(class = "fila-tarjetas",
           tarjeta(paste0("Precio FOB estimado (", if (especie_entrena_ajustado(p$especie)) "ajustado" else "declarado", ")"), tagList(unidad("US$"), fmt_num(p$p50), unidad("/kg")),
                   paste(p$especie, "·", p$mercado, "·", fmt_mes(p$mes)), clase = "tarjeta-principal",
+                  extra = por_caja(paste0("US$ ", fmt_num(p$p50 * kg), " por caja de ", fmt_kg(kg), " kg")),
                   icono = icono_especie(p$especie, "icono-tarjeta")),
           if (incierto) tarjeta("Rango probable", "Muy incierto",
                   paste0("En este mes el precio alto supera en más de ", VISIBLE$ratio_max,
@@ -287,7 +294,8 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
                   } else if (!is.null(obj$validacion)) {
                     paste("En las pruebas,", round(obj$validacion$cobertura_calibrada / 10),
                           "de cada 10 precios finales cayeron en el rango")
-                  } else "Rango probable del precio", extra = barra),
+                  } else "Rango probable del precio",
+                  extra = tagList(por_caja(paste0("US$ ", fmt_num(p$p10 * kg), "–", fmt_num(p$p90 * kg), " por caja")), barra)),
           tarjeta("Frente al mismo mes del año anterior", variacion,
                   if (length(p12)) paste("año anterior: US$", fmt_num(p12), "/kg") else "no hubo envíos ese mes"))
     })

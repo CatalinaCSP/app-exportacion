@@ -69,6 +69,18 @@ VARIEDAD_MIN <- 0.01
 # Especies cuyo código no distingue variedades (el panel lo dice)
 SIN_VARIEDAD <- c("Cereza", "Ciruela", "Limón", "Palta")
 
+# Caja típica de exportación (kilos netos) ----------------------------------------------
+# Para mostrar el equivalente por caja del precio por kilo. Los DUS no traen las cajas por
+# ítem (los bultos van en un anexo aparte, por declaración completa), así que no se mide:
+# es el formato más común de cada especie y en Estimación el usuario puede cambiarlo.
+CAJA_KG <- c("Cereza" = 5, "Uva de mesa" = 8.2, "Arándano" = 1.5, "Manzana" = 18,
+             "Pera" = 18, "Kiwi" = 10, "Ciruela" = 5, "Durazno y nectarín" = 9,
+             "Palta" = 10, "Mandarina" = 10, "Limón" = 17)
+caja_kg <- function(especie) unname(CAJA_KG[especie])
+fmt_kg <- function(x) trimws(format(x, decimal.mark = ",", big.mark = "."))
+# ¿El peso de caja sirve para calcular? (vacío, cero o negativo: no se muestra el equivalente)
+caja_valida <- function(kg) length(kg) == 1 && !is.na(kg) && is.numeric(kg) && kg > 0
+
 # Variedad de cada código (ya asignado a `especie`); «Otras variedades» si no tiene fila
 asignar_variedad <- function(codigo_arancel, especie) {
   codigo <- gsub("\\D", "", codigo_arancel)
