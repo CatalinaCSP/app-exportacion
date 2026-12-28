@@ -41,6 +41,8 @@ Contra el valor final de ODEPA por mercado ([ajuste_odepa_pais.R](ajuste_odepa_p
 | Modelo anterior (factor nacional del Banco Central en kiwi, manzana, pera y palta) | 17,98% (año anterior 19,75%; cobertura 80,2%) | referencia con la vara nueva |
 | Factor del mercado (ODEPA) en esas 4 especies | 17,78%; palta 21,3% → 18,2%; cobertura 79,6% | — |
 | Factor del mercado en las 11 especies | 18,52%; cereza 25% → 32%, arándano y limón peor; mandarina 19,9% → 16,8% | descartado |
+| Además la uva aprende del valor final | 17,49% → 17,44%; uva 21,2% → 21,1%; cobertura 80,5% → 79,5%. El sesgo del valor central en uva pasa de −12% a +6% | descartado ([entrena_final_uva.R](entrena_final_uva.R)) |
+| Además la ciruela aprende del valor final | 17,49% → 17,46%; ciruela 19,1% → 18,4%; cobertura 80,4%. El sesgo en ciruela pasa de −11% a +5% | descartado ([entrena_final_ciruela.R](entrena_final_ciruela.R)) |
 | **Factor del mercado en esas 4 + mandarina y durazno** | **17,53%**; palta 18,1%, mandarina 16,9%; cobertura 80,0% | **incorporado** (modelo actual) |
 
 Contra el valor final nacional del Banco Central (hasta dic-2026):

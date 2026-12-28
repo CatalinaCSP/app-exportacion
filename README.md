@@ -163,7 +163,10 @@ los valores finales. Lo más difícil: cereza (25%), durazno (25%), uva (21%) y 
 dic-2026 el error se medía contra el valor final nacional del Banco Central (14,7%, año anterior
 16,3%): la vara por mercado es más exigente, y medido con ella el modelo anterior tenía 18,0%.
 
-Probado y descartado (validación realista, dic-2026): una variable con los días al Año Nuevo
+Probado y descartado (validación realista, dic-2026): que la uva o la ciruela aprendan del
+valor final (cada una por separado) casi no cambió el error total (17,49% → 17,44% y 17,46%) y
+con la uva la cobertura bajó a 79,5%; sí corrige el sesgo del valor central (uva −12% → +6%,
+ciruela −11% → +5% frente al valor final). Una variable con los días al Año Nuevo
 Chino no bajó el error de la cereza (24,0% → 24,2%), probablemente porque la cereza aprende del
 FOB declarado, que viene suavizado; el volumen supuesto con tendencia o con el último año
 tampoco mejoró. Tampoco mejoró usar como variable el volumen que importa la Unión Europea
