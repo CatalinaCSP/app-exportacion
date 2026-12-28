@@ -405,6 +405,29 @@ ui_ini <- as.character(mod_inicio_ui("inicio", hist, obj, pronosticos))
 stopifnot(!grepl("nuestros", ui_ini, ignore.case = TRUE), grepl("Para productores y exportadores", ui_ini))
 cat("ajustes de lectura ok\n")
 
+# Calculadora de retorno (opcional): ejemplo de la spec y casos sin datos
+rr <- retorno_productor(4.5, 5, 0.08, list(2, 1.5, 0.5, NA), 0.8, 900)
+stopifnot(isTRUE(all.equal(rr$caja, 16.7)), isTRUE(all.equal(rr$kg_exportado, 3.34)),
+          isTRUE(all.equal(rr$kg_entregado, 2.672)), isTRUE(all.equal(rr$clp_kg_exportado, 3006)),
+          is.null(retorno_productor(4.5, 5, NA, list(NA, NA))),         # sin costos: sin retorno
+          is.na(retorno_productor(4.5, 5, 0.08)$kg_entregado),            # sin % exportable
+          is.null(retorno_productor(NA, 5, 0.08)), is.null(retorno_productor(4.5, NA, 0.08)))
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Cereza")
+  session$setInputs(mercado = "China", mes = as.character(mes_destacado(pronostico_de("Cereza", "China"))), caja = 5); session$elapse(1000)
+  stopifnot(grepl("Ingresa la comisión o los costos", as.character(output$retorno$html)))
+  session$setInputs(ret_comision = 8, ret_materiales = 2, ret_packing = 1.5, ret_flete = 0.5)
+  p <- escenario(); ht <- as.character(output$retorno$html)
+  esperado <- retorno_productor(p$p50, 5, 0.08, list(2, 1.5, 0.5))
+  stopifnot(grepl(paste0("US$ ", fmt_num(esperado$caja)), ht, fixed = TRUE), grepl("valor central estimado de", ht),
+            !grepl("kilo entregado al packing", ht), grepl("no la reemplaza", ht))
+  session$setInputs(ret_fob = 4.5, ret_exportable = 80)
+  ht <- as.character(output$retorno$html)
+  stopifnot(grepl("US$ 16,70", ht, fixed = TRUE), grepl("US$ 3,34", ht, fixed = TRUE), grepl("US$ 2,67", ht, fixed = TRUE),
+            grepl("el que escribiste", ht))
+})
+cat("retorno al productor ok\n")
+
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
 err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)

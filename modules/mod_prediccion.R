@@ -25,6 +25,22 @@ mod_prediccion_ui <- function(id, hist, obj) {
       uiOutput(ns("aviso")),
       uiOutput(ns("tarjetas")),
       uiOutput(ns("variedades")),
+      # Calculadora opcional: del FOB al retorno, con los números de la propia liquidación
+      tags$details(class = "panel-grafico calculadora",
+        tags$summary(tags$h4("Calcula tu retorno (opcional)")),
+        tags$p(class = "nota",
+               "Del FOB a lo que recibe el productor. Escribe los números de tu liquidación o de tu contrato con la exportadora:",
+               "las casillas vienen vacías porque los costos cambian mucho entre exportadoras, packings, calibres y variedades.",
+               "Usa los kilos por caja de la barra lateral."),
+        div(class = "calculadora-campos",
+            numericInput(ns("ret_fob"), "FOB (US$/kg; vacío = el estimado)", value = NA, min = 0, step = 0.01),
+            numericInput(ns("ret_comision"), "Comisión de la exportadora (% del FOB)", value = NA, min = 0, max = 100, step = 0.5),
+            numericInput(ns("ret_materiales"), "Materiales y embalaje (US$/caja)", value = NA, min = 0, step = 0.05),
+            numericInput(ns("ret_packing"), "Packing y frío (US$/caja)", value = NA, min = 0, step = 0.05),
+            numericInput(ns("ret_flete"), "Flete a puerto (US$/caja)", value = NA, min = 0, step = 0.05),
+            numericInput(ns("ret_otros"), "Otros costos (US$/caja)", value = NA, min = 0, step = 0.05),
+            numericInput(ns("ret_exportable"), "Fruta exportable (% de lo entregado)", value = NA, min = 0, max = 100, step = 1)),
+        uiOutput(ns("retorno"))),
       div(class = "panel-grafico",
           tags$h4(class = "titulo-con-icono", uiOutput(ns("titulo_grafico"), inline = TRUE)),
           tags$p(class = "nota", "Línea continua: precio FOB observado (ajustado con el valor final de ODEPA en kiwi, manzana, pera, palta, mandarina y durazno; declarado en el resto). Línea punteada y banda:",
@@ -66,6 +82,7 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
     }
     p12_tab <- precios_anio_anterior(hist)
     sesgos <- sesgo_especie(obj$validacion$historial)
+    mes_tc <- max(hist$mes[!is.na(hist$tc)])
 
     # Mercado vigente. Al cambiar la especie se fija aquí mismo el nuevo mercado,
     # sin esperar a que el navegador devuelva el selector actualizado: así el gráfico
@@ -258,6 +275,35 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
                         "El rango probable es el de la especie."),
                  if (identical(p$especie, "Uva de mesa"))
                    "«Otras variedades» incluye las variedades nuevas, que el código arancelario no distingue."))
+    })
+
+    output$retorno <- renderUI({
+      p <- tryCatch(if (!defectos()$sin_estimacion) escenario(), error = function(e) NULL)
+      propio <- !is.null(input$ret_fob) && !is.na(input$ret_fob) && input$ret_fob > 0
+      fob <- if (propio) input$ret_fob else if (!is.null(p)) p$p50 else NA
+      kg <- input$caja
+      pct <- function(x) if (is.null(x) || is.na(x)) NA else x / 100
+      r <- retorno_productor(fob, if (caja_valida(kg)) kg else NA, pct(input$ret_comision),
+                             list(input$ret_materiales, input$ret_packing, input$ret_flete, input$ret_otros),
+                             pct(input$ret_exportable), tc_ultimo)
+      if (is.na(fob)) return(div(class = "nota", "Escribe un FOB: este mes no tiene estimación."))
+      if (!caja_valida(kg)) return(div(class = "nota", "Indica los kilos por caja en la barra lateral."))
+      if (is.null(r)) return(div(class = "nota", "Ingresa la comisión o los costos de tu liquidación para ver el retorno."))
+      pesos <- function(x) if (is.na(x)) NULL else paste0(" · $", fmt_num(x, 0))
+      fila <- function(titulo, us, clp = NA) div(class = "retorno-fila", tags$span(titulo),
+                                                 tags$b(paste0("US$ ", fmt_num(us), pesos(clp))))
+      tagList(
+        div(class = "retorno",
+            fila(paste0("Retorno por caja de ", fmt_kg(kg), " kg"), r$caja, r$caja * r$tc),
+            fila("Retorno por kilo exportado", r$kg_exportado, r$clp_kg_exportado),
+            if (!is.na(r$kg_entregado)) fila("Retorno por kilo entregado al packing", r$kg_entregado, r$clp_kg_entregado)),
+        tags$p(class = "nota",
+               paste0("FOB usado: US$ ", fmt_num(fob), "/kg (", if (propio) "el que escribiste" else
+                        paste("valor central estimado de", fmt_mes(p$mes)), "). ",
+                      if (!is.na(r$tc)) paste0("Pesos con el dólar observado promedio de ", fmt_mes(mes_tc), " ($", fmt_num(r$tc, 0), "). "),
+                      if (is.na(r$kg_entregado)) "Con el % exportable verás también el retorno por kilo entregado. ",
+                      "El FOB de la app es un promedio de todos los calibres: el tuyo puede ser mayor o menor. ",
+                      "Es una referencia para revisar tu liquidación, no la reemplaza.")))
     })
 
     output$tarjetas <- renderUI({
