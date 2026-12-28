@@ -10,6 +10,19 @@ armar_url <- function(url, query = list()) {
   paste0(url, if (grepl("\\?", url)) "&" else "?", q)
 }
 
+MENSAJE_BLOQUEO <- "datos.gob.cl bloqueó la descarga automática"
+
+# Falla si la respuesta es el desafío anti-bots (AWS WAF, datos.gob.cl desde dic-2026: 202
+# sin contenido) o si el archivo llegó vacío. El bloqueo no se intenta saltar: hay que bajar
+# el archivo desde el navegador.
+revisar_descarga <- function(encabezados, destino, estado, url) {
+  if (!is.null(encabezados[["x-amzn-waf-action"]])) stop(MENSAJE_BLOQUEO, call. = FALSE)
+  if (!file.exists(destino) || file.size(destino) == 0) {
+    stop(sprintf("el archivo llegó vacío (HTTP %d) desde %s", estado, url), call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 descargar_url <- function(url, destino, query = list(), headers = character(), timeout = 300) {
   url_completa <- armar_url(url, query)
   ok <- tryCatch({
@@ -18,9 +31,12 @@ descargar_url <- function(url, destino, query = list(), headers = character(), t
     if (httr::status_code(r) >= 400) {
       stop(sprintf("HTTP %d en %s", httr::status_code(r), url), call. = FALSE)
     }
+    revisar_descarga(httr::headers(r), destino, httr::status_code(r), url)
     TRUE
   }, error = function(e) {
-    if (grepl("^HTTP [0-9]+", conditionMessage(e))) stop(e)
+    # Errores definitivos: no se reintenta con otro método
+    if (grepl("^HTTP [0-9]+|^el archivo llegó vacío", conditionMessage(e)) ||
+        identical(conditionMessage(e), MENSAJE_BLOQUEO)) stop(e)
     FALSE
   })
   if (ok) return(invisible(destino))
@@ -37,7 +53,11 @@ descargar_url <- function(url, destino, query = list(), headers = character(), t
   if (nzchar(Sys.which("curl"))) {
     h <- unlist(lapply(names(headers), function(n) c("-H", shQuote(paste0(n, ": ", headers[[n]])))))
     st <- system2("curl", c("-sSfL", "-m", timeout, h, "-o", shQuote(destino), shQuote(url_completa)))
-    if (identical(st, 0L)) return(invisible(destino))
+    if (identical(st, 0L) && file.exists(destino) && file.size(destino) > 0) return(invisible(destino))
+  }
+  # Los respaldos no ven el encabezado del desafío anti-bots: un archivo vacío también falla
+  if (file.exists(destino) && file.size(destino) == 0) {
+    stop("el archivo llegó vacío desde ", url, " (puede ser el bloqueo de descargas automáticas)", call. = FALSE)
   }
   stop("No se pudo descargar ", url)
 }

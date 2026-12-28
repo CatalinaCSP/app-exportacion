@@ -49,6 +49,12 @@ Aduanas, que lo reemplaza. En ambos casos el log dice «Modelo actualizado» y h
 Si el log dice «ODEPA no disponible», la actualización siguió sin el mes adelantado y con el
 valor final guardado: decírselo a la usuaria.
 
+Si el log dice «Aduanas no disponible: AAAA-MM (motivo)», ese mes no se pudo bajar (desde
+dic-2026 datos.gob.cl bloquea las descargas automáticas con un desafío anti-bots; no intentar
+saltarlo). La actualización siguió con ODEPA. Pasarle a la usuaria el enlace del log para que
+baje el `.rar` desde el navegador y lo deje en `data/raw/aduanas/`; después volver a correr
+`actualizar_todo.R`, que lo procesa y no lo vuelve a bajar.
+
 Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
 
 ## Cambios al modelo
