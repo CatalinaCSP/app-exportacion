@@ -126,3 +126,14 @@ Los botones de contacto y la sección final de la portada SHALL usar la URL de `
 #### Scenario: Sin URL de contacto
 - **WHEN** `MARCA$contacto` es `NA`
 - **THEN** la portada no muestra botones de contacto ni la sección final de llamado a la acción
+
+### Requirement: Precio por caja en Inicio
+Cada tarjeta de fruta de Inicio con estimación SHALL mostrar, bajo el precio por kilo, el valor central × kilos de la caja típica de la especie (`CAJA_KG`). Las tarjetas fuera de temporada MUST NOT mostrarlo.
+
+#### Scenario: Tarjeta de cereza
+- **WHEN** la tarjeta de cereza a China tiene un valor central de US$ 4,50/kg
+- **THEN** muestra también «≈ US$ 22,50 por caja de 5 kg»
+
+#### Scenario: Fuera de temporada
+- **WHEN** una tarjeta está fuera de temporada
+- **THEN** no muestra precio por caja

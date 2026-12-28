@@ -112,6 +112,9 @@ nav.navbar, nav.navbar.navbar-default, nav.navbar.bg-light, nav.navbar.navbar-li
 .tarjeta-valor .unidad { font-size: 0.95rem; font-weight: 600; color: var(--texto-2); margin: 0 4px; }
 .tarjeta-valor .unidad:first-child { margin-left: 0; }
 .tarjeta-detalle { color: var(--texto-2); font-size: 0.8rem; margin-top: auto; }
+/* Equivalente por caja, bajo el precio por kilo */
+.tarjeta-caja { font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.tarjeta-principal .tarjeta-caja { color: rgba(255, 255, 255, 0.9); }
 
 /* La principal: el precio estimado, sobre la marca */
 .tarjeta-principal {
@@ -331,6 +334,7 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .fruta-precio { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fruta-precio .unidad { font-size: 0.85rem; font-weight: 600; color: var(--texto-2); margin: 0 4px; }
 .fruta-precio .unidad:first-child { margin-left: 0; }
+.fruta-caja { color: var(--texto-2); font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .chip-delta {
   align-self: flex-start; display: inline-flex; gap: 6px; align-items: center;
   font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;

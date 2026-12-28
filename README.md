@@ -139,6 +139,11 @@ es 6,4% y con él 5,6% (arándano orgánico 20% → 11%, Red Globe 13% → 8%). 
 estimación completa por variedad con rango propio: contra el precio de cada variedad bajaba el
 error solo de 18,8% a 18,2% y su rango contenía ~77% de los casos, no 80%.
 
+Precio por caja: Inicio y Estimación muestran, junto al US$/kg, el equivalente por caja
+(precio por kilo × kilos netos de la caja). El peso es el formato más común de cada especie
+(`CAJA_KG` en `R/config.R`); en Estimación el usuario puede cambiarlo. No se mide en los datos:
+los DUS no traen las cajas por ítem (los bultos van en un anexo aparte, por declaración).
+
 Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
 período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses
 que tienen ambas fuentes, los kilos son exactamente los de Aduanas y el FOB coincide en los

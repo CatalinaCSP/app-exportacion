@@ -318,6 +318,27 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
 })
 cat("referencia por variedad ok\n")
 
+# Precio por caja: formato típico por especie, editable en Estimación
+stopifnot(identical(caja_kg("Cereza"), 5), all(names(CAJA_KG) %in% ESPECIES$especie), nrow(ESPECIES) == length(CAJA_KG),
+          identical(fmt_kg(8.2), "8,2"), identical(fmt_kg(5), "5"),
+          !caja_valida(NA), !caja_valida(NULL), !caja_valida(0), caja_valida(2.5))
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Cereza")
+  mes_c <- mes_destacado(pronosticos[pronosticos$especie == "Cereza" & pronosticos$mercado == "China", ])
+  session$setInputs(mercado = "China", mes = as.character(mes_c), caja = 5); session$elapse(1000)
+  p <- escenario(); ht <- as.character(output$tarjetas$html)
+  stopifnot(grepl(paste0("US$ ", fmt_num(p$p50 * 5), " por caja de 5 kg"), ht, fixed = TRUE))
+  if (!rango_incierto(p$p10, p$p50, p$p90))
+    stopifnot(grepl(paste0("US$ ", fmt_num(p$p10 * 5), "–", fmt_num(p$p90 * 5), " por caja"), ht, fixed = TRUE))
+  session$setInputs(caja = 2.5)
+  stopifnot(grepl(paste0("US$ ", fmt_num(p$p50 * 2.5), " por caja de 2,5 kg"), as.character(output$tarjetas$html), fixed = TRUE))
+  session$setInputs(caja = NA)
+  stopifnot(!grepl("por caja", as.character(output$tarjetas$html)))
+})
+ui_ini <- as.character(mod_inicio_ui("inicio", hist, obj, pronosticos))
+stopifnot(grepl("por caja de 5 kg", ui_ini, fixed = TRUE))
+cat("precio por caja ok\n")
+
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
 err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)
