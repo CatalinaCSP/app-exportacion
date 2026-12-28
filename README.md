@@ -199,6 +199,13 @@ difícil: cereza (25%), durazno (25%), uva (21%) y limón (21%). Hasta
 dic-2026 el error se medía contra el valor final nacional del Banco Central (14,7%, año anterior
 16,3%): la vara por mercado es más exigente, y medido con ella el modelo anterior tenía 18,0%.
 
+En la pestaña Estimación, el panel «Lo que estimamos vs lo que pasó» muestra, para la fruta y el
+mercado elegidos, las estimaciones de esas pruebas en los últimos 36 meses (mes actual y siguiente)
+junto al valor final (`historial_estimaciones()`, guardado en `obj$validacion$historial`). El rango
+de cada una se calibra solo con los resultados de meses anteriores a su fecha, sin mirar el futuro:
+así, desde 2019 el valor final cayó dentro en 83% de 7.136 estimaciones (dic-2026). Son
+estimaciones de las pruebas, no publicadas: la app existe desde 2026.
+
 Probado y descartado (validación realista, dic-2026): que la uva o la ciruela aprendan del
 valor final (cada una por separado) casi no cambió el error total (17,49% → 17,44% y 17,46%) y
 con la uva la cobertura bajó a 79,5%; sí corrige el sesgo del valor central (uva −12% → +6%,

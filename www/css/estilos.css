@@ -394,3 +394,6 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .tabla-variedades { margin-bottom: 0.5rem; }
 .tabla-variedades th, .tabla-variedades td { padding: 0.45rem 0.6rem; }
 .tabla-variedades .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Lo que estimamos vs lo que pasó (Estimación) */
+.historial-resumen { font-size: 0.95rem; margin: 4px 0 8px; }

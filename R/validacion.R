@@ -118,6 +118,24 @@ aplicar_factores <- function(pred, fa) {
   pred
 }
 
+# Historial de estimaciones (panel «Lo que estimamos vs lo que pasó» de Estimación) ------------
+# La estimación del mes actual y siguiente de cada especie-mercado-mes en la validación realista,
+# con el rango calibrado solo con los resultados de meses anteriores a su origen (lo que se sabía
+# entonces). Orígenes con menos de `min_origenes` orígenes previos con resultados: fuera.
+historial_estimaciones <- function(bt, min_origenes = 12) {
+  cerca <- bt[plazo_desde_hoy(bt$h) == PLAZOS[2], ]
+  out <- lapply(sort(unique(cerca$origen)), function(o) {
+    conocido <- bt[bt$mes < o, ]
+    if (length(unique(conocido$origen)) < min_origenes) return(NULL)
+    aplicar_factores(cerca[cerca$origen == o, ], factores_rango(conocido))
+  })
+  h <- dplyr::bind_rows(out)
+  if (nrow(h) == 0) return(NULL)
+  h <- h[order(h$especie, h$mercado, h$mes, -as.numeric(h$origen)), ]
+  h <- h[!duplicated(h[, c("especie", "mercado", "mes")]), ]  # una por mes: la más cercana
+  h[, c("especie", "mercado", "mes", "origen", "p10", "p50", "p90", "fob_kg", "kilos")]
+}
+
 # Resumen para mostrar en el dashboard
 resumen_validacion <- function(bt) {
   pond <- function(e, w) sum(e * w) / sum(w) * 100
@@ -156,6 +174,7 @@ resumen_validacion <- function(bt) {
     error_adelante_anio_anterior = pond(adelante$e_12, adelante$kilos),
     cobertura_calibrada = cobertura, cobertura_sin_calibrar = cobertura_sin,
     cerca = cerca[, c("especie", "mercado", "mes", "fob_kg", "p50", "kilos")],
+    historial = historial_estimaciones(bt),
     calculado = Sys.time()
   )
 }
