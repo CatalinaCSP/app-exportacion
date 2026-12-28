@@ -206,6 +206,12 @@ de cada una se calibra solo con los resultados de meses anteriores a su fecha, s
 así, desde 2019 el valor final cayó dentro en 83% de 7.136 estimaciones (dic-2026). Son
 estimaciones de las pruebas, no publicadas: la app existe desde 2026.
 
+Con ese mismo historial, `sesgo_especie()` marca las especies cuyo valor central queda casi
+siempre del mismo lado del valor final (al menos 2 de cada 3 estimaciones, mediana a 5% o más).
+En dic-2026: ciruela (71% bajo, mediana −11%), uva de mesa (69%, −11%) y kiwi (72%, −9%). En esas
+especies el aviso de Estimación lo dice y la tabla «Error por especie» de Modelo lo muestra. Se
+informa en vez de corregir: entrenar uva o ciruela con el valor final ya se probó y se descartó.
+
 Probado y descartado (validación realista, dic-2026): que la uva o la ciruela aprendan del
 valor final (cada una por separado) casi no cambió el error total (17,49% → 17,44% y 17,46%) y
 con la uva la cobertura bajó a 79,5%; sí corrige el sesgo del valor central (uva −12% → +6%,

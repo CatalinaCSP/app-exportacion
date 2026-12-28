@@ -366,6 +366,30 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj_sin, pronos
 })
 cat("estimado vs real ok\n")
 
+# Sesgo del valor central por especie (historial de estimaciones)
+hs_s <- data.frame(especie = rep(c("A", "B", "C"), each = 6), fob_kg = 1,
+                   p50 = c(0.85, 0.88, 0.9, 0.86, 1.05, 0.8,   1.1, 1.2, 0.95, 1.15, 1.1, 1.3,   0.98, 1.02, 0.99, 1.01, 0.97, 1.03))
+ss <- sesgo_especie(hs_s)
+stopifnot(identical(ss$lado, c("bajo", "sobre", NA)), is.null(sesgo_especie(NULL)))
+sg <- sesgo_especie(hv)
+stopifnot(all(c("Uva de mesa", "Ciruela") %in% sg$especie[sg$lado %in% "bajo"]),
+          !any(c("Manzana", "Pera") %in% sg$especie[!is.na(sg$lado)]))
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Uva de mesa"); mu <- mercados_de[["Uva de mesa"]]
+  session$setInputs(mercado = mu[1], mes = as.character(mes_destacado(pronostico_de("Uva de mesa", mu[1])))); session$elapse(1000)
+  stopifnot(grepl("<b>bajo el valor final</b>\\s+7 de cada 10 veces, en mediana 11%", as.character(output$aviso$html)))
+  session$setInputs(especie = "Manzana"); mm <- mercados_de[["Manzana"]]
+  session$setInputs(mercado = mm[1], mes = as.character(mes_destacado(pronostico_de("Manzana", mm[1])))); session$elapse(1000)
+  stopifnot(!grepl("el valor final</b>", as.character(output$aviso$html), fixed = TRUE))
+})
+testServer(mod_modelo_server, args = list(obj = obj), {
+  stopifnot(grepl("suele quedar bajo", output$por_especie), grepl("Valor central frente al valor final", output$por_especie))
+})
+testServer(mod_modelo_server, args = list(obj = obj_sin), {
+  stopifnot(!grepl("Valor central frente al valor final", output$por_especie))
+})
+cat("sesgo por especie ok\n")
+
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
 err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)
