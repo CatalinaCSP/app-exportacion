@@ -106,7 +106,7 @@ En cada origen, los últimos `AJUSTE$meses_provisorio` meses MUST usar el factor
 - **THEN** el factor de la cereza a China en febrero de 2025 es el típico de febrero y no el real, y los factores de los meses con más de `AJUSTE$meses_provisorio` meses en el origen son los reales
 
 ### Requirement: Rangos calibrados
-El sistema SHALL ensanchar cada lado del rango P10–P90 con su propio factor, calculado a partir de la validación realista para que ~10% de los valores finales quede bajo P10 y ~10% sobre P90, por especie-mercado, especie o global según los datos disponibles. Cada lado SHALL partir de un ancho mínimo de 5% de la mediana. Los factores MUST ser al menos 1 y MUST NOT cambiar la mediana.
+El sistema SHALL ensanchar cada lado del rango P10–P90 con su propio factor, calculado a partir de la validación realista para que ~10% de los valores finales quede bajo P10 y ~10% sobre P90, por especie-mercado, especie o global según los datos disponibles. Cada lado SHALL partir de un ancho mínimo de 20% de la mediana. Los factores MUST ser al menos 1 y MUST NOT cambiar la mediana.
 
 #### Scenario: Combinación volátil
 - **WHEN** se estima cereza a China
@@ -114,7 +114,11 @@ El sistema SHALL ensanchar cada lado del rango P10–P90 con su propio factor, c
 
 #### Scenario: Rango del modelo casi nulo hacia un lado
 - **WHEN** el P10 del modelo sin calibrar es casi igual a la mediana
-- **THEN** ese lado se ensancha a partir del 5% de la mediana y el otro lado no se deforma
+- **THEN** ese lado se ensancha a partir del 20% de la mediana y el otro lado no se deforma
+
+#### Scenario: Rango angosto en el mes peak
+- **WHEN** el modelo sin calibrar da para la cereza a China en enero un lado alto de 14% de la mediana
+- **THEN** ese lado se calibra a partir del 20% de la mediana, y el factor que resulta no deforma los meses de la misma especie-mercado que ya parten anchos
 
 ### Requirement: Mezcla con el precio del año anterior
 Para los meses que están a `MEZCLA$desde_meses` o más meses del último dato publicado, y que tienen precio observado relevante del mismo mes del año anterior, la estimación SHALL ser el promedio ponderado (`MEZCLA$peso_anio_anterior`) entre la mediana del modelo y ese precio. P10 y P90 SHALL desplazarse en la misma cantidad que la mediana. El pronóstico encadenado MUST usar la mediana del modelo sin mezclar.

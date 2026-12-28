@@ -376,6 +376,14 @@ esc0 <- armar_escenario(hist, "Cereza", "China", max(hist$mes) %m+% months(2), k
 sin_cal <- predecir_escenario(modifyList(obj, list(calibracion = NULL)), esc0)
 con_cal <- predecir_escenario(obj, esc0)
 stopifnot(con_cal$p50 == sin_cal$p50, con_cal$p10 <= sin_cal$p10, con_cal$p90 >= sin_cal$p90)
+# Ancho mínimo del rango antes de calibrar (RANGO_PISO): el modelo lo guarda, y un lado casi
+# nulo se ensancha desde ese mínimo sin mover la mediana
+stopifnot(identical(obj$calibracion$piso, RANGO_PISO), RANGO_PISO == 0.20)
+casi_nulo <- aplicar_factores(data.frame(especie = "X", mercado = "Y", p10 = 0.999, p50 = 1, p90 = 1.3),
+                              list(piso = RANGO_PISO, global = c(s_bajo = 1, s_alto = 1),
+                                   especie = data.frame(especie = character(0), s_bajo = numeric(0), s_alto = numeric(0)),
+                                   combo = data.frame(especie = character(0), mercado = character(0), s_bajo = numeric(0), s_alto = numeric(0))))
+stopifnot(isTRUE(all.equal(casi_nulo$p10, 0.80)), isTRUE(all.equal(casi_nulo$p90, 1.3)), casi_nulo$p50 == 1)
 cat(sprintf("calibración ok: cereza China P10-P90 %.2f-%.2f -> %.2f-%.2f; error típico ±%.0f%%
 ",
             sin_cal$p10, sin_cal$p90, con_cal$p10, con_cal$p90, error_tipico(obj$validacion, "Cereza", "China")))
