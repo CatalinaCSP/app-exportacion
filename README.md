@@ -99,6 +99,7 @@ Copia `.Renviron.example` como `.Renviron` y completa:
 | **Aduanas** (datos.gob.cl) | FOB y kilos por código arancelario, país y mes. **Base del modelo.** | Automático: [R/fuente_aduanas.R](R/fuente_aduanas.R) |
 | **ODEPA** (Boletín de fruta) | **Valor final** (con IVV) por especie, país y mes desde 2015, para el ajuste del precio; y los meses que Aduanas aún no publica (sale unos 5 días antes) | Automático: [R/fuente_odepa.R](R/fuente_odepa.R) deja `data/raw/odepa_historico/valor_final_odepa.csv` (en git) y `data/raw/odepa/boletin_odepa.csv`. También se pueden dejar cifras a mano con el formato de `PLANTILLA_odepa.csv` |
 | **Banco Central** | Dólar observado (serie F073.TCO.PRE.Z.D) | Automático: [R/fuente_tipo_cambio.R](R/fuente_tipo_cambio.R) |
+| **ODEPA por variedad** (mismo boletín) | FOB y kilos por variedad (según el código arancelario), país y mes, para el panel «Precio por variedad» del Histórico. El modelo no la usa | Automático: `descargar_odepa()` deja `data/raw/odepa_historico/variedades_odepa.csv` (en git), solo si cambia; no obliga a reentrenar |
 | **Eurostat** (Comext DS-045409) | Importaciones de la UE por país de origen (toneladas y euros), para ver la competencia en el Histórico. Sin clave; el modelo no la usa | Automático: [R/fuente_eurostat.R](R/fuente_eurostat.R) |
 
 Notas sobre el valor final: en fruta, el FOB de los DUS es el que estima el exportador al
@@ -120,6 +121,14 @@ Notas sobre el dólar: la descarga es incremental (solo pide desde el año del �
 guardado en `data/raw/bcch/`) y reintenta hasta 3 veces. Si la fuente no responde, se
 conservan los datos guardados y la actualización sigue. Para bajar toda la serie de nuevo:
 `descargar_tipo_cambio(completo = TRUE)`.
+
+Notas sobre las variedades: la tabla `VARIEDADES` ([R/config.R](R/config.R)) dice qué código va
+a qué variedad. Manzana, pera y uva, por variedad (la orgánica va con su variedad); durazno y
+nectarín, y mandarina y clementina, por separado; arándano y kiwi, orgánico o convencional.
+Cereza, ciruela, limón y palta no tienen apertura útil (`SIN_VARIEDAD`). «Las demás variedades»
+y las que no llegan a 1% del volumen de su especie (`VARIEDAD_MIN`) van a «Otras variedades»;
+en uva es ~64% del volumen e incluye las variedades nuevas. Los últimos 6 meses del boletín son
+provisorios (aún sin IVV). El calibre no está en ningún código.
 
 Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
 período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses

@@ -30,6 +30,8 @@
 ODEPA_BOLETIN  <- "https://www.odepa.gob.cl/publicaciones/boletines/boletin-de-fruta-%s-%d"
 ODEPA_ARCHIVO  <- "boletin_odepa.csv"   # dentro de RUTAS$raw_odepa
 ruta_odepa_historico <- function() file.path(RUTAS$raw_odepa_historico, "valor_final_odepa.csv")
+# Serie por variedad (código arancelario agrupado según VARIEDADES), para el Histórico
+ruta_variedades_odepa <- function() file.path(RUTAS$raw_odepa_historico, "variedades_odepa.csv")
 MESES_NOMBRE   <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                     "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
@@ -79,7 +81,8 @@ buscar_boletin_odepa <- function(hoy = Sys.Date(), meses_atras = 3) {
 
 # Lee el Excel «Exportaciones» del boletín (todas las hojas: «2015-2024», «2025-2026»...)
 # y lo agrega a especie x país x mes, en el formato de la plantilla.
-leer_excel_boletin_odepa <- function(ruta) {
+# Filas del Excel con especie, código, país, mes, kilos y FOB (sin agregar)
+leer_filas_boletin_odepa <- function(ruta) {
   hojas <- readxl::excel_sheets(ruta)
   hasta <- suppressWarnings(as.integer(sub(".*?([0-9]{4})\\s*$", "\\1", hojas)))
   if (all(is.na(hasta))) stop("hojas inesperadas en el Excel de ODEPA: ", paste(hojas, collapse = ", "))
@@ -97,13 +100,48 @@ leer_excel_boletin_odepa <- function(ruta) {
   x$kilos <- suppressWarnings(as.numeric(x$volumen_ton)) * 1000
   x$fob   <- suppressWarnings(as.numeric(x$valor_usd_fob))
   x <- x[!is.na(x$especie) & !is.na(x$mes) & !is.na(x$kilos) & x$kilos > 0 & !is.na(x$fob), ]
+  x$pais <- normalizar_pais(x$pais)
+  x
+}
+
+# Serie por especie, país y mes (año y mes numéricos). `x`: filas ya leídas, o se leen de `ruta`
+leer_excel_boletin_odepa <- function(ruta, x = leer_filas_boletin_odepa(ruta)) {
   x |>
-    dplyr::mutate(pais = normalizar_pais(pais)) |>
     dplyr::group_by(especie, pais, mes) |>
     dplyr::summarise(kilos = sum(kilos), fob_usd = round(sum(fob), 2), .groups = "drop") |>
     dplyr::transmute(especie, pais, anio = lubridate::year(mes), mes = lubridate::month(mes),
                      kilos = round(kilos, 1), fob_usd) |>
     dplyr::arrange(anio, mes, especie, pais)
+}
+
+# Serie por especie, variedad, país y mes (mes como fecha), desde las filas del Excel
+variedades_boletin_odepa <- function(x) {
+  x$variedad <- asignar_variedad(x$codigo_producto, x$especie)
+  x[!x$especie %in% SIN_VARIEDAD, ] |>
+    dplyr::group_by(especie, variedad, pais, mes) |>
+    dplyr::summarise(kilos = round(sum(kilos), 1), fob_usd = round(sum(fob), 2), .groups = "drop") |>
+    dplyr::arrange(mes, especie, variedad, pais) |>
+    as.data.frame()
+}
+
+# Serie por variedad guardada, por mercado: las variedades con menos de VARIEDAD_MIN del
+# volumen de su especie van a «Otras variedades»; `provisorio` marca los últimos
+# AJUSTE$meses_provisorio meses del boletín (aún sin IVV). NULL si no hay archivo.
+leer_variedades_odepa <- function(ruta = ruta_variedades_odepa(), par = AJUSTE) {
+  if (!file.exists(ruta)) return(NULL)
+  d <- utils::read.csv(ruta, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  d$mes <- as.Date(d$mes)
+  tot <- tapply(d$kilos, d$especie, sum)
+  por_var <- d |> dplyr::group_by(especie, variedad) |> dplyr::summarise(k = sum(kilos), .groups = "drop")
+  menores <- por_var[por_var$k < VARIEDAD_MIN * tot[por_var$especie], ]
+  chica <- paste(d$especie, d$variedad) %in% paste(menores$especie, menores$variedad)
+  d$variedad[chica] <- OTRAS_VARIEDADES
+  d |>
+    dplyr::mutate(mercado = asignar_mercado(pais)) |>
+    dplyr::group_by(especie, variedad, mercado, mes) |>
+    dplyr::summarise(kilos = sum(kilos), fob = sum(fob_usd), .groups = "drop") |>
+    dplyr::mutate(provisorio = mes > max(d$mes) %m-% months(par$meses_provisorio)) |>
+    as.data.frame()
 }
 
 # Valor final de ODEPA guardado (especie, pais, mes, kilos, fob_usd), o NULL
@@ -141,7 +179,8 @@ descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa,
     xlsx <- tempfile(fileext = ".xlsx")
     on.exit(unlink(xlsx), add = TRUE)
     con_reintentos(function() descargar_url(b$url, xlsx))
-    o <- leer_excel_boletin_odepa(xlsx)
+    filas <- leer_filas_boletin_odepa(xlsx)
+    o <- leer_excel_boletin_odepa(x = filas)
     o_mes <- as.Date(sprintf("%d-%02d-01", o$anio, o$mes))
     etiqueta <- paste0("ODEPA: boletín de ", MESES_NOMBRE[lubridate::month(b$boletin)], " ",
                        lubridate::year(b$boletin), " (datos hasta ", format(max(o_mes), "%Y-%m"), ")")
@@ -157,6 +196,9 @@ descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa,
       message("ODEPA valor final: sin revisiones relevantes.")
     }
 
+    # Serie por variedad (Histórico): solo si cambia; no decide el reentrenamiento
+    escribir_si_cambia(variedades_boletin_odepa(filas), ruta_variedades_odepa(), "ODEPA por variedad")
+
     # B. Complemento de los meses que Aduanas aún no publica
     o <- o[o_mes > ultimo_aduanas, ]
     if (nrow(o) == 0) {
@@ -164,20 +206,30 @@ descargar_odepa <- function(ultimo_aduanas, archivo = file.path(RUTAS$raw_odepa,
       message(etiqueta, ": sin meses que Aduanas aún no publique")
       return(invisible(NULL))
     }
-    tmp <- tempfile(fileext = ".csv")
-    utils::write.csv(o, tmp, row.names = FALSE, fileEncoding = "UTF-8")
-    if (!file.exists(archivo) || !identical(unname(tools::md5sum(tmp)), unname(tools::md5sum(archivo)))) {
-      dir.create(dirname(archivo), showWarnings = FALSE, recursive = TRUE)
-      file.copy(tmp, archivo, overwrite = TRUE)
-    }
-    unlink(tmp)
+    escribir_si_cambia(o, archivo)
     meses <- unique(sprintf("%d-%02d", o$anio, o$mes))
     message(etiqueta, ": ", nrow(o), " filas de ", paste(meses, collapse = ", "),
             ", que Aduanas aún no publica")
     invisible(o)
   }, error = function(e) {
     message("ODEPA no disponible (", conditionMessage(e), "); se deja lo que había en ", archivo,
-            " y ", archivo_historico)
+            ", ", archivo_historico, " y ", ruta_variedades_odepa())
     invisible(NULL)
   })
+}
+
+# Escribe `d` como CSV en `archivo` solo si el contenido cambia (así su fecha no cambia
+# sin motivo). Con `etiqueta`, lo informa en el registro.
+escribir_si_cambia <- function(d, archivo, etiqueta = NULL) {
+  tmp <- tempfile(fileext = ".csv")
+  on.exit(unlink(tmp), add = TRUE)
+  utils::write.csv(d, tmp, row.names = FALSE, fileEncoding = "UTF-8")
+  cambia <- !file.exists(archivo) || !identical(unname(tools::md5sum(tmp)), unname(tools::md5sum(archivo)))
+  if (cambia) {
+    dir.create(dirname(archivo), showWarnings = FALSE, recursive = TRUE)
+    file.copy(tmp, archivo, overwrite = TRUE)
+  }
+  if (!is.null(etiqueta)) message(etiqueta, if (cambia) ": serie guardada (" else ": sin cambios (",
+                                  nrow(d), " filas)")
+  invisible(cambia)
 }

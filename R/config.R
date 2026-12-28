@@ -32,6 +32,55 @@ ESPECIES <- data.frame(
   stringsAsFactors = FALSE
 )
 
+# Variedades según el código arancelario (8 dígitos) -----------------------------------
+# Para el panel «Precio por variedad» del Histórico (datos del boletín de ODEPA). En manzana,
+# pera y uva el código distingue variedades (la orgánica va con su variedad); durazno y
+# nectarín, y mandarina y clementina, van por separado (también con los códigos 0805.20.xx
+# hasta 2016); en arándano y kiwi solo orgánico o convencional. Cereza, ciruela, limón y
+# palta no tienen apertura útil (cereza: 99% en un solo código; palta: 99% Hass).
+# Los códigos sin fila y «las demás variedades» van a «Otras variedades».
+VARIEDADES <- data.frame(
+  patron = c(
+    "^0808101", "^080810(21|29)", "^0808103", "^080810(41|49)", "^080810(51|59)",
+    "^080810(61|69)", "^0808107",
+    "^0808301", "^0808302", "^0808303", "^0808304", "^0808305", "^0808306", "^0808307",
+    "^080610(11|19)", "^080610(21|29)", "^080610(31|39)", "^0806104", "^080610(51|59)",
+    "^080610(61|69)", "^0806107", "^0806108",
+    "^0809301", "^0809302",
+    "^0805(2010|2100)", "^0805(2020|2200)",
+    "^081040[0-9]1$", "^081040[0-9][02-9]$",
+    "^0810501", "^0810509"),
+  especie = c(rep("Manzana", 7), rep("Pera", 7), rep("Uva de mesa", 8),
+              rep("Durazno y nectarín", 2), rep("Mandarina", 2), rep("Arándano", 2), rep("Kiwi", 2)),
+  variedad = c(
+    "Richared Delicious", "Royal Gala", "Red Starking", "Fuji", "Braeburn", "Granny Smith", "Red Chief",
+    "Packham's Triumph", "Asiáticas", "Abate Fetel", "Bartlett", "Beurre Bosc", "Coscia", "D'Anjou",
+    "Thompson Seedless", "Flame Seedless", "Red Globe", "Ribier", "Crimson Seedless",
+    "Black Seedless", "Sugraone", "Ruby Seedless",
+    "Nectarín", "Durazno",
+    "Mandarina", "Clementina",
+    "Orgánico", "Convencional",
+    "Orgánico", "Convencional"),
+  stringsAsFactors = FALSE
+)
+OTRAS_VARIEDADES <- "Otras variedades"
+# Variedades con menos de esta fracción del volumen de su especie van a «Otras variedades»
+VARIEDAD_MIN <- 0.01
+# Especies cuyo código no distingue variedades (el panel lo dice)
+SIN_VARIEDAD <- c("Cereza", "Ciruela", "Limón", "Palta")
+
+# Variedad de cada código (ya asignado a `especie`); «Otras variedades» si no tiene fila
+asignar_variedad <- function(codigo_arancel, especie) {
+  codigo <- gsub("\\D", "", codigo_arancel)
+  out <- rep(NA_character_, length(codigo))
+  for (i in seq_len(nrow(VARIEDADES))) {
+    hit <- is.na(out) & especie %in% VARIEDADES$especie[i] & grepl(VARIEDADES$patron[i], codigo)
+    out[hit] <- VARIEDADES$variedad[i]
+  }
+  out[is.na(out)] <- OTRAS_VARIEDADES
+  out
+}
+
 asignar_especie <- function(codigo_arancel) {
   out <- rep(NA_character_, length(codigo_arancel))
   for (i in seq_len(nrow(ESPECIES))) {

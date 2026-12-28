@@ -220,6 +220,59 @@ testServer(mod_historico_server, args = list(hist = hist, imp = imp), {
   cat("histórico ok (proxy en precio, temporada y volumen; competencia en la UE)\n")
 })
 
+# Precio por variedad (ODEPA, código arancelario) ------------------------------------
+stopifnot(asignar_variedad("08081021", "Manzana") == "Royal Gala",        # orgánica, con su variedad
+          asignar_variedad("08052020", "Mandarina") == "Clementina",      # código hasta 2016
+          asignar_variedad("08052200", "Mandarina") == "Clementina",
+          identical(asignar_variedad(c("08104021", "08104029"), "Arándano"), c("Orgánico", "Convencional")),
+          asignar_variedad("08081099", "Manzana") == OTRAS_VARIEDADES,    # «las demás variedades»
+          asignar_variedad("0808.30.60", "Pera") == "Coscia")
+filas_prueba <- data.frame(especie = c("Pera", "Pera", "Pera", "Cereza"), codigo_producto = c("08083060", "08083070", "08083090", "08092919"),
+                           pais = "USA", mes = as.Date("2025-01-01"), kilos = c(500, 1, 500, 10), fob = c(600, 1, 500, 50))
+vb <- variedades_boletin_odepa(filas_prueba)
+stopifnot(!"Cereza" %in% vb$especie, setequal(vb$variedad, c("Coscia", "D'Anjou", OTRAS_VARIEDADES)))
+tmp_var <- tempfile(fileext = ".csv")
+stopifnot(escribir_si_cambia(vb, tmp_var), !escribir_si_cambia(vb, tmp_var))  # solo se reescribe si cambia
+lv <- leer_variedades_odepa(tmp_var)
+stopifnot(!"D'Anjou" %in% lv$variedad, lv$mercado[1] == "Estados Unidos")    # menos de 1%: a «Otras variedades»
+stopifnot(is.null(leer_variedades_odepa(tempfile())))
+unlink(tmp_var)
+var <- leer_variedades_odepa()
+stopifnot(!is.null(var), all(c("Royal Gala", "Abate Fetel", "Red Globe", "Nectarín", "Clementina", "Orgánico") %in% var$variedad),
+          !any(var$especie %in% SIN_VARIEDAD))
+ult_var <- max(var$mes)
+stopifnot(all(var$provisorio == (var$mes > ult_var %m-% months(AJUSTE$meses_provisorio))), any(var$provisorio), !all(var$provisorio))
+stopifnot(any(grepl("variedades_odepa.csv", readLines("scripts/publicar_shinyapps.R", encoding = "UTF-8"), fixed = TRUE)),
+          !any(grepl("variedades_odepa", readLines("scripts/actualizar_todo.R", encoding = "UTF-8"), fixed = TRUE)))  # no entra en la huella
+
+testServer(mod_historico_server, args = list(hist = hist, imp = imp, var = var), {
+  session$setInputs(especie = "Pera", mercados = "Estados Unidos", anios = c(2015, 2030), tipo_precio = "ajustado")
+  v <- variedades()
+  stopifnot(!is.null(v), "Coscia" %in% v$variedad, any(v$provisorio))
+  hv <- output$variedad_precio
+  stopifnot(grepl("Packham", hv, fixed = TRUE), grepl("provisorio, aún sin IVV", hv, fixed = TRUE))
+  tv <- tabla_variedades()
+  stopifnot(identical(tv$temporada, sort(tv$temporada, decreasing = TRUE)), any(tv$provisorio))
+  # La diferencia es contra el precio de toda la especie en esa temporada
+  t1 <- tv[tv$temporada == tv$temporada[1], ]
+  esp1 <- sum(t1$fob_kg * t1$toneladas) / sum(t1$toneladas)
+  stopifnot(all(abs(t1$diferencia - round(100 * (t1$fob_kg / esp1 - 1))) <= 1))
+  invisible(output$variedad_tabla)
+  # «Declarado en Aduanas» no cambia el panel por variedad
+  session$setInputs(tipo_precio = "declarado")
+  stopifnot(identical(variedades(), v))
+  session$setInputs(especie = "Uva de mesa", mercados = "Estados Unidos")
+  stopifnot(grepl("variedades nuevas", as.character(output$nota_variedad$html)))
+  session$setInputs(especie = "Cereza", mercados = "China")
+  stopifnot(is.null(variedades()), grepl("no distingue variedades de cereza", as.character(output$nota_variedad$html)))
+})
+testServer(mod_historico_server, args = list(hist = hist, imp = imp, var = NULL), {
+  session$setInputs(especie = "Pera", mercados = "Estados Unidos", anios = c(2015, 2030))
+  stopifnot(is.null(variedades()), grepl("Aún no hay datos por variedad", as.character(output$nota_variedad$html)))
+  invisible(output$precio)
+})
+cat("variedades ok:", nrow(var), "filas hasta", fmt_mes(ult_var), "\n")
+
 testServer(mod_modelo_server, args = list(obj = obj), {
   invisible(output$resumen); invisible(output$por_plazo); invisible(output$dispersion)
   invisible(output$importancia); invisible(output$por_especie)
