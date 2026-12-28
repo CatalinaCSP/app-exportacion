@@ -184,8 +184,13 @@ pruebas se calibra el rango P10–P90 para que contenga ~80% de los
 valores finales. Los resultados se ven en la pestaña **Modelo**.
 
 Desempeño actual (dic-2026, datos hasta 2026-10): error 17,5% contra el valor final de cada
-mercado, frente a 19,8% de la regla «precio del año anterior»; el rango P10–P90 contiene 80% de
-los valores finales. Lo más difícil: cereza (25%), durazno (25%), uva (21%) y limón (21%). Hasta
+mercado, frente a 19,8% de la regla «precio del año anterior»; el rango P10–P90 contiene 82% de
+los valores finales. Cada lado del rango se calibra desde un ancho mínimo de 20% de la mediana
+(`RANGO_PISO`): con 5%, el rango angosto del modelo en el mes peak de la cereza a China inflaba
+su factor y dejaba rangos absurdos (ene-2027: US$ 3,5–13,5/kg; ahora 3,4–8,2). Aun así, la
+cereza a China en enero es casi impredecible (auge de 2023-24, desplome de 2024-25): en las
+últimas temporadas, solo ~4 de cada 10 valores finales de enero cayeron en el rango. Lo más
+difícil: cereza (25%), durazno (25%), uva (21%) y limón (21%). Hasta
 dic-2026 el error se medía contra el valor final nacional del Banco Central (14,7%, año anterior
 16,3%): la vara por mercado es más exigente, y medido con ella el modelo anterior tenía 18,0%.
 

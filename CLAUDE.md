@@ -66,7 +66,8 @@ Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
   falta la referencia o quedó desactualizada y dice qué correr; hacerlo antes de comparar. Si no mejora, anotarlo en la tabla de
   `experimentos/README.md` y en «Probado y descartado» del README.
 - Referencia actual (dic-2026, contra el valor final de ODEPA por mercado): error 17,5%, regla
-  del año anterior 19,8%, cobertura 80%. (Hasta dic-2026 se medía contra el valor final
+  del año anterior 19,8%, cobertura 82% (rango calibrado desde un ancho mínimo de 20% de la
+  mediana, `RANGO_PISO`). (Hasta dic-2026 se medía contra el valor final
   nacional del Banco Central: 14,7%; no comparar cifras de una vara con la otra.)
 - Ya probado y descartado, no repetir sin una idea nueva: Año Nuevo Chino, volumen supuesto
   con tendencia o último año, volumen de la competencia UE (Eurostat) como variable,

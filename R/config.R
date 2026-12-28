@@ -193,14 +193,24 @@ LIMPIEZA <- list(
   frac_relevante = 0.01
 )
 
+# Ancho mínimo del rango antes de calibrarlo ----------------------------------------------
+# Cada lado del rango P10–P90 del modelo parte de al menos RANGO_PISO x mediana antes de
+# multiplicarlo por su factor de calibración (factores_rango() en R/validacion.R). Con 0,05,
+# el lado alto de la cereza a China en enero (±14% en el modelo, ~30% de error real) llevaba
+# el factor a 9,4, que deformaba los demás meses (nov-2027: P90 de US$ 21). Validación dic-2026
+# (calibra con la primera mitad de los orígenes, evalúa en la segunda, ponderado por kilos):
+# 0,05 -> cobertura 75,0%, 5,0% de meses «muy inciertos»; 0,20 -> 79,6% y 2,6%; 0,25 -> 85,0%.
+# Si se cambia, hay que re-entrenar.
+RANGO_PISO <- 0.20
+
 # Qué estimaciones se muestran ------------------------------------------------------
 #   frac_peak  un mes cuyo volumen típico no llega a esta fracción del mes de más
 #              volumen de la especie-mercado se muestra como «envíos marginales, sin
 #              estimación» (el modelo lo sigue pronosticando para encadenar los meses).
 #   ratio_max  si P90/P10 supera este valor (o P10 < p10_min x P50), el rango se muestra
-#              como «muy incierto» en vez de los números. Con 4, en dic-2026 quedaban
-#              así 15 de 530 meses, casi todos de mercados chicos; con 3, también el
-#              mes peak de la cereza a China.
+#              como «muy incierto» en vez de los números. Con 4 y RANGO_PISO 0,20, en
+#              dic-2026 quedaban así 24 de 1.470 meses visibles (con 3, 67). La cereza a
+#              China en enero queda en 2,4 (antes de RANGO_PISO, 3,8).
 #   frac_destacado  la portada muestra el mes de más volumen de la primera temporada
 #              (meses seguidos no marginales) que llega a esta fracción del mes peak.
 VISIBLE <- list(frac_peak = 0.05, ratio_max = 4, p10_min = 0.3, frac_destacado = 0.5)

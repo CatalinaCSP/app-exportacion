@@ -87,11 +87,11 @@ validar_realista <- function(d, desde = as.Date("2017-07-01"), paso = 2, horizon
 #   - el lado bajo se ensancha lo justo para que ~10% de los valores reales quede
 #     debajo, y el alto para que ~10% quede encima (objetivo 80% en total).
 # Nunca se angosta el rango (factores >= 1).
-semiancho <- function(p10, p50, p90, piso = 0.05) {
+semiancho <- function(p10, p50, p90, piso = RANGO_PISO) {
   list(bajo = pmax(p50 - p10, piso * p50), alto = pmax(p90 - p50, piso * p50))
 }
 
-factores_rango <- function(bt, objetivo = 0.8, n_min = 40, piso = 0.05) {
+factores_rango <- function(bt, objetivo = 0.8, n_min = 40, piso = RANGO_PISO) {
   sa <- semiancho(bt$p10, bt$p50, bt$p90, piso)
   bt$r_bajo <- ifelse(bt$fob_kg < bt$p50, (bt$p50 - bt$fob_kg) / sa$bajo, 0)
   bt$r_alto <- ifelse(bt$fob_kg > bt$p50, (bt$fob_kg - bt$p50) / sa$alto, 0)
@@ -106,7 +106,7 @@ factores_rango <- function(bt, objetivo = 0.8, n_min = 40, piso = 0.05) {
 
 aplicar_factores <- function(pred, fa) {
   if (is.null(fa) || nrow(pred) == 0) return(pred)
-  if (is.null(fa$piso)) fa$piso <- 0.05
+  if (is.null(fa$piso)) fa$piso <- 0.05  # modelos guardados antes de RANGO_PISO
   lado <- function(col) {
     s <- fa$combo[[col]][match(paste(pred$especie, pred$mercado), paste(fa$combo$especie, fa$combo$mercado))]
     s_e <- fa$especie[[col]][match(pred$especie, fa$especie$especie)]

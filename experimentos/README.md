@@ -57,6 +57,7 @@ Contra el valor final nacional del Banco Central (hasta dic-2026):
 | Volumen de la competencia en la UE (Eurostat, m-12) | 14,66% → 14,69%; Europa 13,8% → 13,9% | descartado |
 | Ídem + crecimiento de la competencia | 14,66% → 14,60%; Europa 13,8% → 13,9% | descartado |
 | Variación interanual del último precio (último precio / el de un año antes) | 14,67% → 14,68%; cobertura 80,6% → 80,7% | descartado ([variable_variacion_interanual.R](variable_variacion_interanual.R)) |
+| Ancho mínimo del rango antes de calibrar: 20% de la mediana en vez de 5% (`RANGO_PISO`) | error igual (no cambia la mediana); cobertura fuera de muestra ponderada por kilos 75,0% → 79,6%; meses «muy inciertos» 5,0% → 2,6%; cereza a China ene-2027 US$ 3,53–13,51 → 3,37–8,21 | **incorporado** (dic-2026, contra el valor final por mercado) |
 | 300 árboles en vez de 500, guardado con xz | la validación usa los mismos 300 | **incorporado** (modelo de 52 a 14 MB, carga en ~1 s) |
 
 Las variantes anteriores al ajuste con ODEPA redefinen funciones del código de entonces
