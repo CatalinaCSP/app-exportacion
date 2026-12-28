@@ -31,6 +31,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
                  "pronóstico de los próximos meses de temporada (valor central y rango probable, 8 de cada 10 casos).",
                  "Rombo: el mes seleccionado. El tamaño de cada punto indica el volumen del mes."),
           highcharter::highchartOutput(ns("grafico"), height = "400px")),
+      uiOutput(ns("historial")),
       div(class = "panel-grafico",
           tags$h4("Datos que usa la estimación"),
           tableOutput(ns("detalle")),
@@ -377,6 +378,61 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
                                        rango = ifelse(inc, "muy incierto", paste0(fmt_num(e$p10), "–", fmt_num(e$p90))))),
         list(id = "rango", data = puntos(x = ms(e$mes[r]), low = e$p10[r], high = e$p90[r]))))
     }, priority = 10)
+
+    # Lo que estimamos vs lo que pasó: estimaciones de la validación realista (mes actual y
+    # siguiente) de los últimos 36 meses, con su rango calibrado con lo conocido en su fecha
+    historial_combo <- reactive({
+      hv <- obj$validacion$historial
+      req(!is.null(hv), mercado_sel())
+      x <- hv[hv$especie == input$especie & hv$mercado == mercado_sel() & hv$mes > ultimo_mes %m-% months(36), ]
+      x[order(x$mes), ]
+    })
+
+    output$historial <- renderUI({
+      x <- tryCatch(historial_combo(), error = function(e) NULL)
+      if (is.null(x) || nrow(x) == 0) return(NULL)
+      dentro <- x$fob_kg >= x$p10 & x$fob_kg <= x$p90
+      error <- sum(abs(x$p50 - x$fob_kg) / x$fob_kg * x$kilos) / sum(x$kilos) * 100
+      div(class = "panel-grafico",
+          tags$h4("Lo que estimamos vs lo que pasó"),
+          tags$p(class = "historial-resumen",
+                 paste0("En los últimos 36 meses hubo ", length(dentro), if (length(dentro) == 1) " estimación" else " estimaciones",
+                        " de ", tolower(input$especie), " a ", mercado_sel(), ": el valor final cayó dentro del rango en ",
+                        sum(dentro), " y el valor central se equivocó en promedio ", fmt_num(error, 0), "% (ponderado por volumen)."),
+                 if (length(dentro) < 4) tags$b(" Son pocas para juzgar.")),
+          highcharter::highchartOutput(session$ns("historial_grafico"), height = "320px"),
+          tags$p(class = "nota",
+                 "Estimaciones de las pruebas, no publicadas: el modelo se reentrenó en cada fecha con solo los datos",
+                 "que había entonces y estimó el mes en curso o el siguiente, como lo ve hoy un usuario. El rango se calibró",
+                 "solo con resultados ya conocidos en esa fecha. Valor final: FOB ajustado con el valor final de ODEPA en cada mercado.",
+                 if (!especie_entrena_ajustado(input$especie))
+                   paste0("En ", tolower(input$especie), " puede diferir de la línea del gráfico de arriba, que es el FOB declarado.")))
+    })
+
+    output$historial_grafico <- highcharter::renderHighchart({
+      x <- historial_combo()
+      req(nrow(x) > 0)
+      col <- color_especie(input$especie)
+      dentro <- x$fob_kg >= x$p10 & x$fob_kg <= x$p90
+      texto <- paste0("Estimado US$ ", fmt_num(x$p50), " (rango ", fmt_num(x$p10), "–", fmt_num(x$p90),
+                      ") · valor final US$ ", fmt_num(x$fob_kg), if (length(dentro)) ifelse(dentro, " · dentro del rango", " · fuera del rango"))
+      fila <- function(t) paste0('<span style="color:{point.color}">\u25CF</span> ', t, "<br/>")
+      grafico_base(titulo_y = "US$/kg", x_fecha = TRUE) |>
+        highcharter::hc_add_series(name = "Rango estimado", type = "errorbar", color = col, stemWidth = 2, whiskerLength = 10,
+                                   data = puntos(x = ms(x$mes), low = x$p10, high = x$p90), enableMouseTracking = FALSE, showInLegend = TRUE) |>
+        highcharter::hc_add_series(name = "Valor central estimado", type = "scatter", color = col,
+                                   marker = list(symbol = "circle", radius = 5, fillColor = "#ffffff", lineColor = col, lineWidth = 2),
+                                   data = puntos(x = ms(x$mes), y = x$p50, t = texto),
+                                   tooltip = list(pointFormat = fila("{point.t}"))) |>
+        highcharter::hc_add_series(name = "Valor final dentro del rango", type = "scatter", color = col, zIndex = 5,
+                                   marker = list(symbol = "circle", radius = 5),
+                                   data = puntos(x = ms(x$mes[dentro]), y = x$fob_kg[dentro], t = texto[dentro]),
+                                   tooltip = list(pointFormat = fila("{point.t}"))) |>
+        highcharter::hc_add_series(name = "Valor final fuera del rango", type = "scatter", color = COLOR_TEXTO, zIndex = 6,
+                                   marker = list(symbol = "diamond", radius = 6, lineColor = "#ffffff", lineWidth = 1),
+                                   data = puntos(x = ms(x$mes[!dentro]), y = x$fob_kg[!dentro], t = texto[!dentro]),
+                                   tooltip = list(pointFormat = fila("{point.t}")))
+    })
 
     output$detalle <- renderTable({
       req(!defectos()$sin_estimacion)

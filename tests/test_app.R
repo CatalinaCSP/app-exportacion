@@ -339,6 +339,33 @@ ui_ini <- as.character(mod_inicio_ui("inicio", hist, obj, pronosticos))
 stopifnot(grepl("por caja de 5 kg", ui_ini, fixed = TRUE))
 cat("precio por caja ok\n")
 
+# Lo que estimamos vs lo que pasó: historial de la validación realista, calibrado sin mirar el futuro
+hv <- obj$validacion$historial
+stopifnot(!is.null(hv), nrow(hv) > 1000, !anyDuplicated(hv[, c("especie", "mercado", "mes")]),
+          all(hv$p10 <= hv$p50 & hv$p50 <= hv$p90), all(hv$origen < hv$mes))
+bt_s <- data.frame(especie = "A", mercado = "M", mes = rep(seq(as.Date("2020-01-01"), by = "month", length.out = 24), each = 1),
+                   p10 = 0.9, p50 = 1, p90 = 1.1, fob_kg = 1, kilos = 1, ingenuo_12 = 1, ingenuo_ultimo = 1)
+bt_s$origen <- bt_s$mes %m-% months(2); bt_s$h <- 2
+bt_s$fob_kg[bt_s$mes >= as.Date("2021-06-01")] <- 5   # un salto posterior no debe ensanchar los rangos de antes
+hs <- historial_estimaciones(bt_s, min_origenes = 3)
+stopifnot(nrow(hs) > 0, all(hs$p90[hs$origen <= as.Date("2021-03-01")] < 2))
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Cereza", mercado = "China", mes = as.character(mes_destacado(
+    pronosticos[pronosticos$especie == "Cereza" & pronosticos$mercado == "China", ]))); session$elapse(1000)
+  x <- historial_combo()
+  stopifnot(nrow(x) >= 4, "2026-01-01" %in% as.character(x$mes))
+  ht <- as.character(output$historial$html)
+  stopifnot(grepl("Lo que estimamos vs lo que pasó", ht), grepl("cayó dentro del rango en", ht),
+            grepl("no publicadas", ht), !grepl("pocas para juzgar", ht))
+  invisible(output$historial_grafico)
+})
+obj_sin <- obj; obj_sin$validacion$historial <- NULL
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj_sin, pronosticos = pronosticos), {
+  session$setInputs(especie = "Cereza", mercado = "China"); session$elapse(1000)
+  stopifnot(is.null(output$historial$html) || !nzchar(as.character(output$historial$html)))
+})
+cat("estimado vs real ok\n")
+
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
 err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)
