@@ -184,6 +184,15 @@ texto_ajuste_estimacion <- function(especie) {
   } else NA_character_
 }
 
+# Versión corta, para el aviso de Estimación (el texto completo va en la ayuda de Inicio)
+texto_ajuste_corto <- function(especie) {
+  if (especie_entrena_ajustado(especie)) {
+    "precio ajustado con el valor final de ODEPA en cada mercado; los últimos meses, con un ajuste típico."
+  } else if (especie_ajustada(especie)) {
+    "el valor central sigue el FOB declarado en Aduanas y el rango se calibró con el valor final de ODEPA, que varía mucho: por eso es ancho."
+  } else NA_character_
+}
+
 # Países que cayeron en "Otros" (para ajustar MERCADOS en R/config.R)
 paises_sin_mercado <- function(n = 20) {
   adu <- leer_cache_aduanas()
