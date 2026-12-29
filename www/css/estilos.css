@@ -405,6 +405,19 @@ table.table { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .tabla-variedades th, .tabla-variedades td { padding: 0.45rem 0.6rem; }
 .tabla-variedades .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Avance de la temporada (Estimación) */
+.tabla-avance { margin-bottom: 0.5rem; }
+.tabla-avance th, .tabla-avance td { padding: 0.45rem 0.6rem; }
+.tabla-avance .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-avance th.num { white-space: normal; min-width: 6.5em; }
+.tabla-avance .fila-sel td { font-weight: 600; background: var(--acento-suave); }
+.tabla-avance .fila-total td { font-weight: 600; border-top: 2px solid var(--linea); }
+@media (max-width: 575.98px) {
+  .tabla-avance { font-size: 0.88rem; }
+  .tabla-avance th, .tabla-avance td { padding: 0.4rem 0.3rem; }
+  .tabla-avance th.num { min-width: 0; }
+}
+
 /* Lo que estimamos vs lo que pasó (Estimación) */
 .historial-resumen { font-size: 0.95rem; margin: 4px 0 8px; }
 

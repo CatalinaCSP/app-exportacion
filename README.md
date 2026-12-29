@@ -151,6 +151,18 @@ vienen vacías a propósito: comisión, materiales, packing, frío y flete cambi
 exportadoras, packings, calibres y variedades, y no hay datos públicos. Sin costos no muestra
 retorno.
 
+Avance de la temporada (Estimación; `avance_temporada()` en [R/temporada.R](R/temporada.R)):
+toneladas de la especie en la temporada en curso, por mercado, frente a los mismos meses de la
+anterior, y qué parte de su total llevaba la anterior a esa altura. La temporada empieza en
+septiembre en cereza, uva, arándano, ciruela y durazno, en julio en palta y en enero en el resto
+(`INICIO_TEMPORADA`, uno de los meses de menor volumen del año, para que la cola de una temporada
+no se sume a la siguiente). Es contexto, no una señal de precio: en estos datos, el cambio de
+volumen de una temporada completa casi no se relaciona con el de su precio (correlación −0,07
+en 1.653 especie-mercado-temporadas) y el volumen de los tres primeros meses no anticipa el
+precio del resto (+0,12, 434 casos). Se intentó usar precios mayoristas de EE.UU. (USDA) como
+señal adelantada; su historia pide una clave de MyMarketNews que no se pudo obtener, y las
+series de precios a consumidor del BLS tienen años sin datos.
+
 Notas sobre ODEPA: el Excel «Exportaciones» de cada Boletín de fruta trae, en una hoja por
 período («2015-2024», «2025-2026»), mes, país, código arancelario, toneladas y FOB. En los meses
 que tienen ambas fuentes, los kilos son exactamente los de Aduanas y el FOB coincide en los
@@ -286,6 +298,9 @@ app-exportacion/
 
 - **Competencia en EE.UU.:** la API de comercio del Census pide una clave gratuita
   (api.census.gov/data/key_signup.html). Con ella se podría sumar un panel como el de la UE.
+- **Precios en destino (EE.UU.):** probar si el precio mayorista de los mercados de EE.UU.
+  (USDA, MyMarketNews) adelanta el FOB del mes. La historia pide una clave gratuita de la API
+  de MyMarketNews (en dic-2026 el sitio no respondió desde este equipo).
 - **Modelo:** no hay una idea en curso. Lo ya probado está en
   [experimentos/README.md](experimentos/README.md); lo que más falla es la cereza (25%), cuyo
   valor final cambia mucho de un año a otro.

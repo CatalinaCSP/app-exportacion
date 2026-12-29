@@ -25,6 +25,7 @@ mod_prediccion_ui <- function(id, hist, obj) {
       uiOutput(ns("aviso")),
       uiOutput(ns("tarjetas")),
       uiOutput(ns("variedades")),
+      uiOutput(ns("avance")),
       # Calculadora opcional: del FOB al retorno, con los números de la propia liquidación
       tags$details(class = "panel-grafico calculadora",
         tags$summary(tags$h4("Calcula tu retorno (opcional)")),
@@ -275,6 +276,45 @@ mod_prediccion_server <- function(id, hist, obj, pronosticos, var = NULL) {
                         "El rango probable es el de la especie."),
                  if (identical(p$especie, "Uva de mesa"))
                    "«Otras variedades» incluye las variedades nuevas, que el código arancelario no distingue."))
+    })
+
+    # Avance de la temporada: toneladas de la especie en la temporada en curso, por mercado,
+    # frente a la misma fecha de la anterior. Contexto, no una señal de precio (R/temporada.R).
+    output$avance <- renderUI({
+      req(input$especie)
+      e <- input$especie
+      a <- avance_temporada(hist, e, mercado_sel(), ultimo_mes)
+      titulo <- tags$h4(paste("Avance de la temporada", nombre_temporada(inicio_temporada(e, ultimo_mes))))
+      if (is.null(a) || sum(a$tabla$actual) == 0)
+        return(div(class = "panel-grafico", titulo,
+                   tags$p(class = "nota", paste0("La temporada de ", tolower(e), " todavía no registra envíos (datos hasta ",
+                                                 fmt_mes(ultimo_mes), ")."))))
+      t <- a$tabla
+      ton <- function(k) fmt_num(k / 1000, 0)
+      var_txt <- function(v) if (is.na(v)) "—" else paste0(if (round(v * 100) > 0) "+" else if (round(v * 100) < 0) "−" else "", abs(round(v * 100)), "%")
+      tot <- t[t$mercado == "Total", ]
+      periodo <- if (a$desde == a$hasta) fmt_mes(a$hasta) else
+        paste0(if (lubridate::year(a$desde) == lubridate::year(a$hasta)) sub(" .*", "", fmt_mes(a$desde)) else fmt_mes(a$desde), "–", fmt_mes(a$hasta))
+      resumen <- paste0("De ", tolower(e), " se llevan exportadas ", ton(tot$actual), " t (", periodo, ")",
+                        if (is.na(tot$variacion)) "." else paste0(", ", var_txt(tot$variacion), " frente a la misma fecha de la temporada anterior."),
+                        if (!is.na(a$avance_anterior)) paste0(" A esta altura, la temporada anterior llevaba el ",
+                                                             fmt_num(a$avance_anterior * 100, 0), "% de su total."))
+      filas <- lapply(seq_len(nrow(t)), function(i)
+        tags$tr(class = if (t$mercado[i] == "Total") "fila-total" else if (identical(t$mercado[i], mercado_sel())) "fila-sel",
+                tags$td(t$mercado[i]), tags$td(class = "num", ton(t$actual[i])),
+                tags$td(class = "num", ton(t$anterior[i])), tags$td(class = "num", var_txt(t$variacion[i]))))
+      div(class = "panel-grafico",
+          titulo,
+          tags$p(class = "historial-resumen", resumen,
+                 if (!is.na(a$avance_anterior) && a$avance_anterior < 0.1) tags$b(" La temporada recién empieza: la comparación cambia mucho de un mes a otro.")),
+          div(class = "tabla-desplazable", tags$table(class = "table table-sm tabla-avance",
+              tags$thead(tags$tr(tags$th("Mercado"), tags$th(class = "num", paste0(a$temporada, " (t)")),
+                                 tags$th(class = "num", paste0(nombre_temporada(a$desde %m-% months(12)), " a la misma fecha (t)")), tags$th(class = "num", "Variación"))),
+              tags$tbody(filas))),
+          tags$p(class = "nota",
+                 "Contexto, no una señal de precio: en estos datos, exportar más o menos que la temporada anterior casi no anticipó el precio.",
+                 if (length(a$odepa)) paste0("Los datos de ", paste(fmt_mes(a$odepa), collapse = " y "), " son de ODEPA (provisorios hasta que Aduanas los publique)."),
+                 paste0("Variación «—»: menos de ", AVANCE_MIN_T, " t a la misma fecha anterior.")))
     })
 
     output$retorno <- renderUI({
