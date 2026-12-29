@@ -81,6 +81,17 @@ fmt_kg <- function(x) trimws(format(x, decimal.mark = ",", big.mark = "."))
 # ¿El peso de caja sirve para calcular? (vacío, cero o negativo: no se muestra el equivalente)
 caja_valida <- function(kg) length(kg) == 1 && !is.na(kg) && is.numeric(kg) && kg > 0
 
+# Mes en que empieza la temporada de exportación de cada especie (para el avance de la
+# temporada): uno de los de menor volumen del año (datos 2019–2025), para no mezclar la cola
+# de una temporada con el inicio de la siguiente. Las de verano empiezan en septiembre (en
+# julio-agosto aún sale uva y cereza de la anterior), la palta en julio y las de
+# otoño-invierno en enero.
+INICIO_TEMPORADA <- c("Cereza" = 9, "Uva de mesa" = 9, "Arándano" = 9, "Ciruela" = 9,
+                      "Durazno y nectarín" = 9, "Palta" = 7, "Manzana" = 1, "Pera" = 1,
+                      "Kiwi" = 1, "Mandarina" = 1, "Limón" = 1)
+# Bajo este volumen (t) a la misma fecha de la temporada anterior no se muestra la variación
+AVANCE_MIN_T <- 50
+
 # Variedad de cada código (ya asignado a `especie`); «Otras variedades» si no tiene fila
 asignar_variedad <- function(codigo_arancel, especie) {
   codigo <- gsub("\\D", "", codigo_arancel)

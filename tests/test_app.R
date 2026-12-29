@@ -428,6 +428,30 @@ testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronostico
 })
 cat("retorno al productor ok\n")
 
+# Avance de la temporada: datos sintéticos (cereza parte en septiembre; la cola de agosto
+# es de la temporada anterior) y el panel con los datos reales
+sint <- data.frame(especie = "Cereza",
+  mercado = c("China", "China", "China", "China", "China", "Estados Unidos", "Estados Unidos"),
+  mes = as.Date(c("2025-09-01", "2025-11-01", "2026-01-01", "2026-08-01", "2026-11-01", "2025-11-01", "2026-11-01")),
+  kilos = c(100, 1000, 9000, 500, 1200, 40, 30) * 1000,
+  fuente = c(rep("Aduanas", 4), "ODEPA", "Aduanas", "ODEPA"))
+av <- avance_temporada(sint, "Cereza", "Estados Unidos")
+tv <- av$tabla
+stopifnot(av$temporada == "2026-27", av$desde == as.Date("2026-09-01"), identical(av$odepa, as.Date("2026-11-01")),
+          identical(tv$mercado, c("China", "Estados Unidos", "Total")),
+          tv$actual == c(1200, 30, 1230) * 1000, tv$anterior == c(1100, 40, 1140) * 1000,
+          isTRUE(all.equal(tv$variacion[1], 1200 / 1100 - 1)), is.na(tv$variacion[2]),   # < AVANCE_MIN_T t
+          isTRUE(all.equal(av$avance_anterior, 1140 / 10640)),  # la cola de agosto es de la anterior
+          nombre_temporada(inicio_temporada("Manzana", as.Date("2026-11-01"))) == "2026",
+          is.null(avance_temporada(sint, "Cereza", ultimo = as.Date("2027-10-01"))))
+testServer(mod_prediccion_server, args = list(hist = hist, obj = obj, pronosticos = pronosticos), {
+  session$setInputs(especie = "Cereza"); session$setInputs(mercado = "China"); session$elapse(1000)
+  ht <- as.character(output$avance$html)
+  stopifnot(grepl("Avance de la temporada", ht), grepl("no una señal de precio", ht), grepl('class="fila-sel"', ht),
+            grepl("misma fecha de la temporada anterior", ht))
+})
+cat("avance de temporada ok\n")
+
 # Aduanas bloqueada (desafío anti-bots de datos.gob.cl: 202 sin contenido y x-amzn-waf-action)
 f_vacio <- tempfile(); file.create(f_vacio); f_lleno <- tempfile(); writeLines("x", f_lleno)
 err_bloqueo <- tryCatch(revisar_descarga(list(`x-amzn-waf-action` = "challenge"), f_vacio, 202, "u"), error = conditionMessage)
