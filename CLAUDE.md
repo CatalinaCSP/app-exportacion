@@ -73,6 +73,10 @@ Para reentrenar aunque no haya datos nuevos: `actualizar_todo.R --forzar`.
   con tendencia o último año, volumen de la competencia UE (Eurostat) como variable,
   variación interanual del último precio, valor final en las 11 especies (cereza empeora), valor final en uva o en ciruela por separado
   (error igual; corrige el sesgo del valor central pero en uva baja la cobertura).
+- El volumen de Chile no anticipa el precio (dic-2026: −0,07 entre cambios de volumen y de precio
+  de temporadas completas; +0,12 entre los tres primeros meses y el precio del resto). Por eso el
+  «Avance de la temporada» de Estimación (`R/temporada.R`, `INICIO_TEMPORADA`) es solo contexto:
+  no presentarlo como señal de precio.
 - No hay una idea en curso. Ajustar con el valor final de ODEPA por mercado ya se incorporó
   (dic-2026).
 - Contexto clave: el FOB de los DUS es provisorio (la fruta va en consignación). El valor
@@ -93,8 +97,9 @@ Cambios solo de documentación o experimentos descartados no necesitan cambio de
 
 ## Pendiente
 
-Ver «Pendiente» al final del README (competencia en EE.UU. con clave del Census, Docker sin
-probar).
+Ver «Pendiente» al final del README (competencia en EE.UU. con clave del Census, precios
+mayoristas en EE.UU. del USDA con clave de MyMarketNews, Docker sin probar). La usuaria no pudo
+sacar la clave del USDA (dic-2026): no pedírsela de nuevo salvo que ella lo proponga.
 
 ## Git
 
